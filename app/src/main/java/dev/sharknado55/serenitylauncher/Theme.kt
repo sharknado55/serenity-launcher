@@ -1,5 +1,9 @@
 package dev.sharknado55.serenitylauncher
 
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.derivedStateOf
@@ -129,6 +133,31 @@ object Ink {
     /** The accent for thin lines and small signs, which get lost on the dark glass in a deep colour. */
     fun bright(accent: Color) = androidx.compose.ui.graphics.lerp(accent, Color.White, ((0.45f - accent.luminance()) * 1.3f).coerceIn(0f, 0.5f))
     fun on(accent: Color) = if (accent.luminance() > 0.4f) night else Color.White
+}
+
+/** The two colours of Material icons, both made from the accent. A gray accent gives gray icons. */
+class Tones(val plate: Color, val glyph: Color) {
+    /** For a glyph, which is white. */
+    val ink = ColorFilter.tint(glyph)
+    /** For an icon that is a whole picture: its dark parts get one colour, its bright parts the other. */
+    val picture: ColorFilter = run {
+        val (low, high) = if (plate.luminance() > glyph.luminance()) glyph to plate else plate to glyph
+        fun row(from: Float, to: Float) = floatArrayOf(0.2126f * (to - from), 0.7152f * (to - from), 0.0722f * (to - from), 0f, from * 255f)
+        ColorFilter.colorMatrix(ColorMatrix(row(low.red, high.red) + row(low.green, high.green) + row(low.blue, high.blue) + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
+    }
+
+    companion object {
+        /** Null while icons are glass. */
+        val now: Tones? by derivedStateOf {
+            val hsl = FloatArray(3).also { ColorUtils.colorToHSL(calm.wallpaper.accent.toArgb(), it) }
+            fun tone(strength: Float, light: Float) = Color(ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1] * strength, light)))
+            when (calm.store.tiles) {
+                1 -> Tones(tone(0.8f, 0.86f), tone(0.75f, 0.24f))
+                2 -> Tones(tone(0.5f, 0.19f), tone(0.85f, 0.83f))
+                else -> null
+            }
+        }
+    }
 }
 
 object Motion {

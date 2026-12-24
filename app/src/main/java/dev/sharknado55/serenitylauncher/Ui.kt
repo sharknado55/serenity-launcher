@@ -6,10 +6,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Activity
 import android.app.ActivityOptions
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.net.Uri
 import android.os.Process
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -416,8 +418,22 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
         request.open(request.bounds)
     }
 
-    fun start(intent: Intent) {
-        runCatching { activity.startActivity(intent) }
+    /** False when there is no app for it. */
+    fun start(intent: Intent) = runCatching { activity.startActivity(intent) }.isSuccess
+
+    /** The phone's clock app. Asking it for its alarms right away takes a permission, opening it does not. */
+    fun openClock() {
+        val packages = activity.packageManager
+        val clocks = packages.queryIntentActivities(Intent(AlarmClock.ACTION_SHOW_ALARMS), 0).map { it.activityInfo.applicationInfo }
+        val clock = clocks.firstOrNull { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 } ?: clocks.firstOrNull()
+        val open = clock?.let { packages.getLaunchIntentForPackage(it.packageName) }
+        if (open == null || !start(open)) say("No clock app found")
+    }
+
+    /** The calendar app, on the day of [time]. */
+    fun openCalendar(time: Long) {
+        if (start(Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/$time")))) return
+        if (!start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))) say("No calendar app found")
     }
 
     fun info(app: App) = start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.pkg, null)))

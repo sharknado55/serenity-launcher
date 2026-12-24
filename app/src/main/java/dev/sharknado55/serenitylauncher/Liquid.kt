@@ -2,8 +2,10 @@ package dev.sharknado55.serenitylauncher
 
 import android.graphics.Paint
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -20,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -124,6 +127,29 @@ fun DrawScope.melt(shape: Path, paint: Paint, blobs: List<Blob>, clear: Boolean)
     val box = shape.getBounds()
     drawPath(shape, Brush.verticalGradient(listOf(Color.White.copy(alpha = white * 1.5f), Color.White.copy(alpha = white * 0.5f)), box.top, box.bottom))
     return true
+}
+
+/** How far a round button has dripped off the end of its bar, from 0 to 1. */
+@Composable
+fun rememberSplit(open: Boolean): State<Float> =
+    animateFloatAsState(if (open) 1f else 0f, if (open) spring(0.6f, 170f, 0.001f) else spring(1f, 700f, 0.001f), label = "split")
+
+private val APART = 12.dp
+
+/** A bar and the round button at its right end, which comes out of it like a drop. [area] holds both, in screen space like [pour]. */
+fun DrawScope.dripping(area: Rect, split: Float, paint: Paint) {
+    val r = area.height / 2
+    val bar = Rect(area.left, area.top, area.right - 2 * r - APART.toPx(), area.bottom)
+    val from = Offset(bar.right - r, area.center.y)
+    val button = Offset(from.x + (area.right - r - from.x) * split, from.y)
+    val round = r * (0.8f + 0.2f * split)
+    pour(round(bar, r).with(round(Rect(button, round), round)).with(neck(from, r, button, round, 9.dp.toPx())), paint, listOf(Blob(bar, r), Blob(Rect(button, round), round)))
+}
+
+/** The sign on that button, which goes along with its drop. */
+fun Modifier.dripped(split: State<Float>) = graphicsLayer {
+    translationX = (split.value - 1f) * (APART.toPx() + size.width)
+    alpha = ((split.value - 0.5f) * 2.4f).coerceIn(0f, 1f)
 }
 
 /** The liquid between two drops, or null when they are too far apart ([reach] past touching) or one is inside the other. */

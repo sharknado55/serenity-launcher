@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.graphics.Paint
 import android.net.Uri
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -147,9 +144,8 @@ private fun SearchPage(ui: Ui) {
     fun go() {
         val best = apps.firstOrNull()
         when {
-            words.isEmpty() -> Unit
             best != null -> ui.open(best, bounds[best.key] ?: Rect.Zero)
-            places.isNotEmpty() -> ui.look(places.first(), words, bounds[places.first()] ?: Rect.Zero)
+            words.isNotEmpty() && places.isNotEmpty() -> ui.look(places.first(), words, bounds[places.first()] ?: Rect.Zero)
         }
     }
 
@@ -204,18 +200,13 @@ private fun SearchPage(ui: Ui) {
 /** The bar leads, straight from behind the top edge. Once it is down the settings button drips off its end. */
 @Composable
 private fun SearchBar(ui: Ui, top: Dp, open: Boolean, typed: String, field: Modifier, onGo: () -> Unit, onChange: (String) -> Unit) {
-    val split = animateFloatAsState(if (open) 1f else 0f, if (open) spring(0.6f, 170f, 0.001f) else spring(1f, 700f, 0.001f), label = "split")
+    val split = rememberSplit(open)
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     fun up(density: Density) = with(density) { (ui.pull.value - 1f) * (top + BAR).toPx() }
     Box(Modifier.fillMaxWidth().height(top + BAR + 24.dp).drawBehind {
-        val r = BAR.toPx() / 2
-        val middle = top.toPx() + r + up(this)
-        val end = size.width - 16.dp.toPx() - 2 * r - 12.dp.toPx()
-        val bar = Rect(16.dp.toPx(), middle - r, end, middle + r)
-        val from = Offset(end - r, middle)
-        val button = Offset(from.x + (size.width - 16.dp.toPx() - r - from.x) * split.value, middle)
-        val round = r * (0.8f + 0.2f * split.value)
-        pour(round(bar, r).with(round(Rect(button, round), round)).with(neck(from, r, button, round, 9.dp.toPx())), paint, listOf(Blob(bar, r), Blob(Rect(button, round), round)))
+        val edge = 16.dp.toPx()
+        val high = top.toPx() + up(this)
+        dripping(Rect(edge, high, size.width - edge, high + BAR.toPx()), split.value, paint)
     }) {
         Row(
             Modifier.fillMaxWidth().offset { IntOffset(0, up(this).roundToInt()) }.padding(16.dp, top, 16.dp, 0.dp).height(BAR),
@@ -232,10 +223,7 @@ private fun SearchBar(ui: Ui, top: Dp, open: Boolean, typed: String, field: Modi
                 }
             }
             Box(
-                Modifier.graphicsLayer {
-                    translationX = (split.value - 1f) * (12.dp.toPx() + size.width)
-                    alpha = ((split.value - 0.5f) * 2.4f).coerceIn(0f, 1f)
-                }.tap(label = "Search settings") { ui.settings = "Search" }.size(BAR),
+                Modifier.dripped(split).tap(label = "Search settings") { ui.settings = "Search" }.size(BAR),
                 Alignment.Center,
             ) { SignIcon(Sign.Settings, 25.dp) }
         }
@@ -265,7 +253,7 @@ private fun Apps(ui: Ui, apps: List<App>, typed: Boolean, bounds: HashMap<Any, R
                     Modifier.onGloballyPositioned { bounds[app.key] = it.boundsInRoot() }.appTouch(ui, app, null)
                         .graphicsLayer { alpha = if (hidden) 0f else 1f },
                 )
-                val first = typed && app == apps.first()
+                val first = app == apps.first()
                 Row(Modifier.padding(horizontal = 4.dp).padding(top = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                     if (first) SignIcon(Sign.Enter, 16.dp, color = Ink.bright(calm.wallpaper.accent))
                     Words(app.label, Type.label, Modifier.weight(1f, fill = false), if (typed && !first) Ink.soft else Color.White, TextAlign.Center, 1)

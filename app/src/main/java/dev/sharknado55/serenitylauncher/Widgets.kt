@@ -5,9 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
 import android.os.BatteryManager
-import android.provider.AlarmClock
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.DisposableEffect
@@ -49,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -78,6 +77,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -99,9 +100,16 @@ val WIDGET = 32.dp
 // What the Serene widgets show
 
 @Composable
-fun CalmWidget(ui: Ui, item: Item) = when (item.kind) {
+fun CalmWidget(ui: Ui, item: Item) {
+    val density = LocalDensity.current
+    val size = listOf(0.86f, 1f, 1.2f)[item[Option.Text].coerceIn(0, 2)]
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * size)) { Serene(ui, item) }
+}
+
+@Composable
+private fun Serene(ui: Ui, item: Item) = when (item.kind) {
     Kind.FOCUS -> Focus(ui, item)
-    Kind.BATTERY -> Battery()
+    Kind.BATTERY -> Battery(item)
     Kind.NOTE -> Note(ui, item)
     Kind.CLOCK -> Clock(ui, item)
     Kind.CALENDAR -> Coming(ui, item)
@@ -165,42 +173,53 @@ private fun Sentence(sign: Sign, text: String, style: TextStyle, modifier: Modif
 }
 
 @Composable
-private fun Battery() {
+private fun Battery(item: Item) {
     val context = LocalContext.current
     var level by remember { mutableStateOf(0f) }
     var charging by remember { mutableStateOf(false) }
+    /** Minutes until it is full. 0 when Android doesn't know. */
+    var full by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) {
         val listener = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) / intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).toFloat()
                 charging = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                full = if (charging && level < 1f) (context.getSystemService(BatteryManager::class.java).computeChargeTimeRemaining() / 60_000).toInt().coerceAtLeast(0) else 0
             }
         }
         context.registerReceiver(listener, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         onDispose { context.unregisterReceiver(listener) }
     }
     val shown = animateFloatAsState(level, Motion.calm(), label = "battery")
+    val fill = if (item.has(Option.Accent)) calm.wallpaper.accent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.2f)
     Row(
         Modifier.fillMaxSize().clip(RoundedCornerShape(WIDGET))
-            .drawBehind { drawRect(Color.White.copy(alpha = 0.2f), size = Size(size.width * shown.value.coerceIn(0f, 1f), size.height)) }
+            .drawBehind { drawRect(fill, size = Size(size.width * shown.value.coerceIn(0f, 1f), size.height)) }
             .padding(horizontal = 20.dp),
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
         Words("${(level * 100).roundToInt()}%", Type.head.copy(fontSize = 36.sp), Modifier.weight(1f), lines = 1)
-        SignIcon(if (charging) Sign.Bolt else Sign.Battery, 28.dp, color = if (charging) calm.wallpaper.accent else Color.White)
+        if (full > 0 && item.w > 2 && item.has(Option.Full)) Words(if (full < 60) "Full in $full min" else "Full in ${full / 60} h ${full % 60} min", Type.body, lines = 1)
+        if (item.has(Option.Icon)) SignIcon(if (charging) Sign.Bolt else Sign.Battery, 28.dp, color = if (charging && !item.has(Option.Accent)) calm.wallpaper.accent else Color.White)
     }
 }
 
 @Composable
 private fun Note(ui: Ui, item: Item) {
     val text = calm.store.note(item.id).value.trim()
-    Column(Modifier.fillMaxSize().tap(label = "Edit note") { ui.sheet = Sheet.Note(item.id) }.padding(18.dp).clipToBounds()) {
-        SignIcon(Sign.Note, 24.dp, color = calm.wallpaper.accent)
-        Spacer(Modifier.height(10.dp))
-        if (text.isEmpty()) Words("Tap to write", Type.body, color = Ink.soft) else {
-            Words(text.lineSequence().first(), Type.section, lines = 2)
+    val side = if (item.has(Option.Centred)) 1 else 0
+    val whole = Modifier.fillMaxWidth()
+    Column(Modifier.fillMaxSize().tap(label = "Edit note") { ui.sheet = Sheet.Note(item.id) }.padding(18.dp).clipToBounds(), horizontalAlignment = aligned(side)) {
+        if (item.has(Option.Icon)) {
+            SignIcon(Sign.Note, 24.dp, color = calm.wallpaper.accent)
+            Spacer(Modifier.height(10.dp))
+        }
+        val plain = Type.body.copy(lineHeight = 1.4.em)
+        if (text.isEmpty()) Words("Tap to write", Type.body, whole, Ink.soft, written(side))
+        else if (!item.has(Option.Title)) Words(text, plain, whole, align = written(side)) else {
+            Words(text.lineSequence().first(), Type.section, whole, align = written(side), lines = 2)
             val rest = text.substringAfter('\n', "").trim()
-            if (rest.isNotEmpty()) Words(rest, Type.body.copy(lineHeight = 1.4.em), Modifier.padding(top = 8.dp), Color.White.copy(alpha = 0.9f))
+            if (rest.isNotEmpty()) Words(rest, plain, whole.padding(top = 8.dp), Color.White.copy(alpha = 0.9f), written(side))
         }
     }
 }
@@ -210,12 +229,12 @@ private fun Clock(ui: Ui, item: Item) {
     val context = LocalContext.current
     val minute = rememberMinute()
     val time = now(minute)
-    val alarm = remember(minute, ui.arrive.targetValue) {
+    val alarm = if (!item.has(Option.Alarm)) null else remember(minute, ui.arrive.targetValue) {
         context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime?.takeIf { it - minute < 86_400_000L }?.let(::now)
     }
     val size = with(LocalDensity.current) { ui.grid.size(item).let { it.width.toDp().value to it.height.toDp().value } }
     val clock = hours()
-    val tap = Modifier.fillMaxSize().tap(label = "Open the clock") { ui.start(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+    val tap = Modifier.fillMaxSize().tap(label = "Open the clock") { ui.openClock() }
     val dial = Dial.of(item.id)
     val own = dial.face
     val side = dial.side ?: 0
@@ -223,7 +242,7 @@ private fun Clock(ui: Ui, item: Item) {
     if (item.h == 1) Row(tap.padding(horizontal = 20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         val face = own?.takeIf { it != Face.Stacked } ?: Face.Classic
         val alone = item.w < 3 || face == Face.Day || dial.date == Dial.HIDDEN
-        @Composable fun Date() = Words(time.say("EEE, MMM d"), Type.body, lines = 1)
+        @Composable fun Date() = Words(time.say("EEE, MMM d"), Type.body, Modifier.tap(label = "Open the calendar") { ui.openCalendar(minute) }, lines = 1)
         if (!alone && dial.date == Dial.ABOVE) Date()
         Box(if (alone) Modifier.fillMaxWidth() else Modifier, listOf(Alignment.CenterStart, Alignment.Center, Alignment.CenterEnd)[side]) {
             ClockFace(face, dial, time, clock, (size.first - 40) * if (alone) 1f else 0.5f, size.second - 24, side = side)
@@ -232,7 +251,7 @@ private fun Clock(ui: Ui, item: Item) {
     } else Column(tap.padding(18.dp, 16.dp), stacked(dial.level ?: 0), aligned(side)) {
         val face = own ?: if (item.w < 4) Face.Stacked else Face.Classic
         val room = size.second - 32 - (if (dial.date == Dial.HIDDEN) 0 else 30) - if (alarm != null) 30 else 0
-        @Composable fun Date() = Sentence(Sign.Calendar, time.say(if (item.w > 2) "EEEE, MMMM d" else "EEE, MMM d"), Type.body, side = side)
+        @Composable fun Date() = Sentence(Sign.Calendar, time.say(if (item.w > 2) "EEEE, MMMM d" else "EEE, MMM d"), Type.body, Modifier.tap(label = "Open the calendar") { ui.openCalendar(minute) }, side = side)
         if (dial.date == Dial.ABOVE) Date()
         ClockFace(face, dial, time, clock, size.first - 36, room - 6, side = side)
         // Until it is given a height, the time is at the top and the date at the bottom.
@@ -246,38 +265,48 @@ private fun Clock(ui: Ui, item: Item) {
 private fun Coming(ui: Ui, item: Item) {
     val context = LocalContext.current
     val minute = rememberMinute()
-    val plans by produceState<List<Plan>?>(null, minute / 5, ui.arrive.targetValue, ui.ask == null) {
-        value = withContext(Dispatchers.IO) { if (Agenda.allowed(context)) Agenda.coming(context) else null }
+    val days = AHEAD[item[Option.Days].coerceIn(AHEAD.indices)]
+    val events = item.has(Option.Events)
+    val plans by produceState<List<Plan>?>(null, minute / 5, ui.arrive.targetValue, ui.ask == null, days) {
+        value = withContext(Dispatchers.IO) { if (Agenda.allowed(context)) Agenda.coming(context, days) else null }
     }
     val clock = hours()
-    val list = plans
+    val list = if (events) plans?.filter { it.time != null || item.has(Option.AllDay) } else emptyList()
+    val tasks = if (item.has(Option.Tasks)) calm.store.tasks.take(3) else emptyList()
     Column(
         Modifier.fillMaxSize().tap(label = "Open the calendar") {
-            if (list == null) (ui.activity as MainActivity).askCalendar()
-            else ui.start(Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/$minute")))
+            if (list == null) (ui.activity as MainActivity).askCalendar() else ui.openCalendar(minute)
         }.padding(18.dp),
     ) {
-        if (list.isNullOrEmpty()) {
+        if (list.isNullOrEmpty() && tasks.isEmpty()) {
             SignIcon(Sign.Calendar, 26.dp, color = calm.wallpaper.accent)
-            Words(if (list == null) "Tap to show your events" else "Nothing in the next 7 days", Type.body, Modifier.padding(top = 10.dp))
+            Words(if (list == null) "Tap to show your events" else if (!events) "Nothing to do" else if (days == 1) "Nothing today" else "Nothing in the next $days days", Type.body, Modifier.padding(top = 10.dp))
             return@Column
         }
         val today = now(minute).toLocalDate()
+        @Composable fun Heading(sign: Sign, text: String) = Row(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            SignIcon(sign, 18.dp, color = calm.wallpaper.accent)
+            Words(text, Type.section.copy(fontSize = 20.sp), lines = 1)
+        }
+        @Composable fun Day(day: LocalDate, there: List<Plan>) = there.forEachIndexed { index, plan ->
+            // A day and its first event stay together, so no day is left without one.
+            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                if (index == 0) Heading(Sign.Calendar, if (day == today) "Today" else if (day == today.plusDays(1)) "Tomorrow" else day.format(DateTimeFormatter.ofPattern(if (day < today.plusDays(7)) "EEE d" else "EEE, MMM d")))
+                Words(plan.title, Type.body, lines = 1)
+                if (item.has(Option.Times)) Words(plan.time?.format(DateTimeFormatter.ofPattern(if (clock == "HH") "HH:mm" else "h:mm a")) ?: "All day", Type.small, color = Ink.soft)
+            }
+        }
         Fit {
-            for ((day, there) in list.groupBy { it.day }) there.forEachIndexed { index, plan ->
-                // A day and its first event stay together, so no day is left without one.
-                Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                    if (index == 0) Row(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        SignIcon(Sign.Calendar, 18.dp, color = calm.wallpaper.accent)
-                        Words(
-                            if (day == today) "Today" else if (day == today.plusDays(1)) "Tomorrow" else day.format(DateTimeFormatter.ofPattern("EEE d")),
-                            Type.section.copy(fontSize = 20.sp), lines = 1,
-                        )
-                    }
-                    Words(plan.title, Type.body, lines = 1)
-                    Words(plan.time?.format(DateTimeFormatter.ofPattern(if (clock == "HH") "HH:mm" else "h:mm a")) ?: "All day", Type.small, color = Ink.soft)
+            val byDay = list.orEmpty().groupBy { it.day }
+            byDay[today]?.let { Day(today, it) }
+            tasks.forEachIndexed { index, task ->
+                Column(Modifier.fillMaxWidth().padding(bottom = if (index == tasks.lastIndex) 10.dp else 0.dp)) {
+                    if (index == 0) Heading(Sign.List, "To do")
+                    TaskLine(ui, task, index)
                 }
             }
+            for ((day, there) in byDay) if (day != today) Day(day, there)
+            if (list == null) Words("Tap to show your events", Type.small, color = Ink.soft)
         }
     }
 }
@@ -314,7 +343,7 @@ fun FocusFace(ui: Ui, whole: Item) {
                 // A date with a place of its own belongs to the clock.
                 Part.Next -> Next(ui, side, date = dial.date == null)
                 Part.Now -> Now(ui, small = center || item.w < 3, narrow = item.w < 3, side = side)
-                Part.Also -> Also(ui, small = center && parts.size > 1, alone = parts.size == 1, right = side == 2)
+                Part.Also -> Also(ui, item[Option.Most].takeIf { it > 0 } ?: if (center && parts.size > 1) 2 else 3, alone = parts.size == 1, right = side == 2)
             }
         }
     }
@@ -322,7 +351,8 @@ fun FocusFace(ui: Ui, whole: Item) {
 
 @Composable
 private fun BigClock(ui: Ui, item: Item, dial: Dial, side: Int) {
-    val time = now(rememberMinute())
+    val minute = rememberMinute()
+    val time = now(minute)
     val size = with(LocalDensity.current) { ui.grid.size(item).let { it.width.toDp().value to it.height.toDp().value } }
     val face = dial.face ?: if (calm.store.clockFirst) Face.Stacked else Face.Classic
     val inset = if (item.glass) 36 else 6
@@ -331,10 +361,12 @@ private fun BigClock(ui: Ui, item: Item, dial: Dial, side: Int) {
     val date = dial.date == Dial.BELOW || dial.date == Dial.ABOVE
     val whole = size.second - (if (item.glass) 32 else 0) - if (date) 30 else 0
     val tall = if (alone) whole else minOf(face.tall, size.second * 0.55f)
-    @Composable fun Date() = Words(time.say("EEEE, MMMM d"), Type.body.lit(), Modifier.fillMaxWidth(), align = written(side), lines = 1)
+    @Composable fun Date() = Words(time.say("EEEE, MMMM d"), Type.body.lit(), Modifier.fillMaxWidth().tap(label = "Open the calendar") { ui.openCalendar(minute) }, align = written(side), lines = 1)
     if (dial.date == Dial.ABOVE) Date()
     // Made bigger by hand, it may take up to three quarters.
-    ClockFace(face, dial, time, hours(), size.first - inset, tall, if (alone) whole else size.second * 0.75f, if (face == Face.Stacked) 158f else 128f, side, lit = true)
+    Box(Modifier.tap(label = "Open the clock") { ui.openClock() }) {
+        ClockFace(face, dial, time, hours(), size.first - inset, tall, if (alone) whole else size.second * 0.75f, if (face == Face.Stacked) 158f else 128f, side, lit = true)
+    }
     if (dial.date == Dial.BELOW) Date()
 }
 
@@ -346,11 +378,11 @@ private fun Next(ui: Ui, side: Int, date: Boolean) = Column(Modifier.fillMaxWidt
     val event by produceState<Event?>(null, minute, ui.arrive.targetValue, store.showEvent, ui.ask == null) {
         value = if (store.showEvent) withContext(Dispatchers.IO) { Agenda.next(context) } else null
     }
-    if (date) Words(now(minute).say("EEEE, MMMM d"), Type.body.lit(), Modifier.fillMaxWidth(), align = written(side))
+    if (date) Words(now(minute).say("EEEE, MMMM d"), Type.body.lit(), Modifier.fillMaxWidth().tap(label = "Open the calendar") { ui.openCalendar(minute) }, align = written(side))
     if (!store.showEvent) return@Column
     val next = event
     if (next != null) Sentence(
-        Sign.Calendar, next.countdown(minute), Type.body.copy(fontWeight = FontWeight(600)).lit(), Modifier.padding(top = 2.dp), calm.wallpaper.accent, side,
+        Sign.Calendar, next.countdown(minute), Type.body.copy(fontWeight = FontWeight(600)).lit(), Modifier.padding(top = 2.dp).tap(label = "Open the calendar") { ui.openCalendar(next.start) }, calm.wallpaper.accent, side,
     ) else if (!Agenda.allowed(context)) Sentence(
         Sign.Calendar, "Show my next event", Type.body.lit(),
         Modifier.padding(top = 2.dp).tap { (ui.activity as MainActivity).askCalendar() }, Ink.soft, side,
@@ -404,10 +436,10 @@ private fun Now(ui: Ui, small: Boolean, narrow: Boolean, side: Int) {
 }
 
 @Composable
-private fun Also(ui: Ui, small: Boolean, alone: Boolean, right: Boolean) {
+private fun Also(ui: Ui, most: Int, alone: Boolean, right: Boolean) {
     val store = calm.store
     Fit {
-        val shown = store.also.take(if (small) 2 else 3)
+        val shown = store.also.take(most)
         shown.forEachIndexed { index, text ->
             key(text, index) {
                 var done by remember { mutableStateOf(false) }

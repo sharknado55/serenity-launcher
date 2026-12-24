@@ -91,7 +91,10 @@ fun PhotoWidget(ui: Ui, item: Item) {
         }
     }
     val shown = picture
-    if (shown != null) Image(shown, "Your photo", Modifier.fillMaxSize().clip(RoundedCornerShape(WIDGET)), contentScale = ContentScale.Crop)
+    if (shown != null) Image(
+        shown, "Your photo", Modifier.fillMaxSize().clip(if (item.has(Option.Round)) RoundedCornerShape(50) else RoundedCornerShape(WIDGET)),
+        contentScale = if (item.has(Option.Whole)) ContentScale.Fit else ContentScale.Crop,
+    )
     else Column(
         Modifier.fillMaxSize().tap(label = "Choose a photo") { (ui.activity as MainActivity).pickPhoto(item.id) }.padding(18.dp),
         Arrangement.spacedBy(10.dp),
@@ -154,18 +157,19 @@ fun CompassWidget(ui: Ui, item: Item) {
     val degrees by remember { derivedStateOf { ((heading.floatValue % 360f + 360f) % 360f).roundToInt() % 360 } }
     val text = "$degrees° ${WINDS[(degrees + 22) / 45 % 8]}"
     val flat = item.w > item.h
-    val dial = @Composable { modifier: Modifier -> Dial({ heading.floatValue }, modifier) }
+    val dial = @Composable { modifier: Modifier -> Dial({ heading.floatValue }, item.has(Option.Letters), modifier) }
+    val number = item.has(Option.Degrees)
     if (flat) androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
         dial(Modifier.weight(1f).fillMaxSize())
-        Words(text, Type.head.copy(fontSize = if (item.h == 1) 30.sp else 38.sp), Modifier.weight(1.2f), lines = 1)
+        if (number) Words(text, Type.head.copy(fontSize = if (item.h == 1) 30.sp else 38.sp), Modifier.weight(1.2f), lines = 1)
     } else Column(Modifier.fillMaxSize().padding(14.dp, 14.dp, 14.dp, 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         dial(Modifier.weight(1f).fillMaxWidth())
-        Words(text, if (item.h > 2) Type.name else Type.section, lines = 1)
+        if (number) Words(text, if (item.h > 2) Type.name else Type.section, lines = 1)
     }
 }
 
 @Composable
-private fun Dial(heading: () -> Float, modifier: Modifier) {
+private fun Dial(heading: () -> Float, letters: Boolean, modifier: Modifier) {
     val accent = calm.wallpaper.accent
     val measurer = rememberTextMeasurer()
     val style = Type.section
@@ -188,7 +192,8 @@ private fun Dial(heading: () -> Float, modifier: Modifier) {
                         r * if (main) 0.035f else 0.02f, StrokeCap.Round,
                     )
                 }
-                listOf("N", "E", "S", "W").forEachIndexed { index, name ->
+                // North is never left out, or it would not be a compass.
+                (if (letters) listOf("N", "E", "S", "W") else listOf("N")).forEachIndexed { index, name ->
                     val letter = measurer.measure(name, style.copy(fontSize = (r * 0.27f).toSp(), color = if (index == 0) accent else Color.White))
                     rotate(index * 90f, middle) {
                         drawText(letter, topLeft = middle - Offset(letter.size.width / 2f, r * 0.5f + letter.size.height / 2f))

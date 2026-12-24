@@ -1,5 +1,6 @@
 package dev.sharknado55.serenitylauncher
 
+import android.appwidget.AppWidgetProviderInfo
 import android.graphics.Paint
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -53,6 +54,10 @@ private fun bubbles(ui: Ui, item: Item): List<Bubble> = buildList {
         ui.fontForClock = true
         ui.settings = "Fonts"
     })
+    // Many widgets of other apps have a page of their own.
+    val other = if (item.kind == Kind.OTHER) item.ref.toIntOrNull() else null
+    if (other != null && calm.widgets.getAppWidgetInfo(other)?.let { it.configure != null && it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0 } == true)
+        add(Bubble(Sign.Settings, "Change this widget") { (ui.activity as MainActivity).changeWidget(other) })
     // A photo covers all of its glass.
     if (!item.icon && item.kind != Kind.PHOTO) add(Bubble(Sign.Glass, if (item.glass) "Take the glass away" else "Put glass behind it", item.glass) { ui.buzz(); ui.change(item, item.copy(glass = !item.glass)) })
     if (ui.touching(item).isNotEmpty()) {

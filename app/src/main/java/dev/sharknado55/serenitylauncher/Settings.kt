@@ -253,6 +253,11 @@ private fun ColumnScope.Icons(ui: Ui) {
         }
     }
     Group {
+        Choice(listOf("Glass", "Light", "Dark"), store.tiles) { store.tiles = it }
+        Words(if (store.tiles == 0) "Clear tiles with white symbols." else "Material icons, coloured by your accent.", Type.small, Modifier.padding(16.dp, 4.dp, 16.dp, 14.dp), Ink.soft)
+    }
+    Spacer(Modifier.height(12.dp))
+    Group {
         val most = with(density) { grid.most.toDp().value.toInt() }.coerceIn(45, 96)
         Slider("Size", store.iconSize.coerceAtMost(most), 44..most, "", onDone = rest) { change { store.iconSize = it } }
         Slider("Space side to side", store.across.coerceIn(grid.across), grid.across, "%", onDone = rest) { change { store.across = it } }

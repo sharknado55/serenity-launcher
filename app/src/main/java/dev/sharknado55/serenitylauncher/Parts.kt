@@ -346,11 +346,16 @@ fun Field(
     }
 }
 
+/** What an icon sits on: glass, or its colour when icons are Material. */
+@Composable
+fun Modifier.plate(radius: Dp): Modifier = Tones.now?.let { background(it.plate, RoundedCornerShape(radius)) } ?: glass(radius, shared = true)
+
 /** A folder on home: the first four apps in it, small, on one tile. */
 @Composable
 fun FolderTile(apps: List<String>, size: Dp, modifier: Modifier = Modifier, radius: Dp = calm.store.radius.dp) {
     val glyphs = apps.take(4).mapNotNull { calm.glyphs[it] }
-    Canvas(modifier.size(size).glass(radius, shared = true)) {
+    val tones = Tones.now
+    Canvas(modifier.size(size).plate(radius)) {
         val side = this.size.width
         val small = side * 0.3f
         val gap = side * 0.08f
@@ -361,27 +366,28 @@ fun FolderTile(apps: List<String>, size: Dp, modifier: Modifier = Modifier, radi
             val y = top + index / 2 * (small + gap)
             drawImage(
                 glyph.image, dstOffset = IntOffset(x.toInt(), y.toInt()), dstSize = IntSize(small.toInt(), small.toInt()),
-                filterQuality = FilterQuality.Medium,
+                colorFilter = if (glyph.bare) tones?.picture else tones?.ink, filterQuality = FilterQuality.Medium,
             )
         }
     }
 }
 
-/** An app's icon on its glass tile. */
+/** An app's icon on its tile. */
 @Composable
 fun Tile(app: App, size: Dp, modifier: Modifier = Modifier, radius: Dp = calm.store.radius.dp) {
     val glyph = calm.glyphs[app.key]
+    val tones = Tones.now
     if (glyph?.bare == true) {
         Canvas(modifier.size(size).clip(RoundedCornerShape(radius))) {
-            drawImage(glyph.image, dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()), filterQuality = FilterQuality.Medium)
+            drawImage(glyph.image, dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()), colorFilter = tones?.picture, filterQuality = FilterQuality.Medium)
         }
         return
     }
-    Box(modifier.size(size).glass(radius, shared = true)) {
+    Box(modifier.size(size).plate(radius)) {
         if (glyph != null) Canvas(Modifier.fillMaxSize()) {
             val side = (this.size.width * calm.store.symbol / 100f).toInt()
             val edge = ((this.size.width - side) / 2).toInt()
-            drawImage(glyph.image, dstOffset = IntOffset(edge, edge), dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium)
+            drawImage(glyph.image, dstOffset = IntOffset(edge, edge), dstSize = IntSize(side, side), colorFilter = tones?.ink, filterQuality = FilterQuality.Medium)
         }
     }
 }

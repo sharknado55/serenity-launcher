@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 private const val CONFIGURE = 7
+private const val CHANGE = 8
 
 class MainActivity : ComponentActivity() {
     private lateinit var ui: Ui
@@ -114,6 +115,11 @@ class MainActivity : ComponentActivity() {
         val optional = info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
         if (info.configure == null || optional) return finishWidget()
         runCatching { calm.host.startAppWidgetConfigureActivityForResult(this, number, 0, CONFIGURE, null) }.onFailure { finishWidget() }
+    }
+
+    /** Opens the page another app has for a widget that is already on home. Whatever comes of it, the widget stays. */
+    fun changeWidget(number: Int) {
+        runCatching { calm.host.startAppWidgetConfigureActivityForResult(this, number, 0, CHANGE, null) }.onFailure { ui.say("This widget can't be changed") }
     }
 
     @Deprecated("Android's widget host still answers this way")

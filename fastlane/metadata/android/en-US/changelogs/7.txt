@@ -1,0 +1,8 @@
+* Every Serene widget has its own options: tap "Edit"
+* The calendar can show your tasks, to tick right there
+* Material icons in your accent colour, light or dark
+* Tap a clock for the clock app, a date for the calendar
+* Search: Enter opens the first app right away
+* The menu of an icon no longer covers the icon
+* The Outline clock has clean lines in every font
+* The drawer's search button drips out of its bar

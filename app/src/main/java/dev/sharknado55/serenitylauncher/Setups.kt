@@ -148,6 +148,7 @@ object Setups {
                 if (number != null) put("number", number)
                 if (item.kind == Kind.CLOCK || item.kind == Kind.FOCUS) Dial.of(item.id).save.let { if (it.isNotEmpty()) put("face", it) }
                 if (item.kind == Kind.WEATHER) put("look", store.note(item.id).value)
+                store.options(item.id).let { if (it.isNotEmpty()) put("options", it) }
                 put("page", item.page); put("col", item.col); put("row", item.row); put("w", item.w); put("h", item.h)
                 put("glass", item.glass)
                 if (item.loose) for ((name, by) in listOf("dx" to item.dx, "dy" to item.dy, "dw" to item.dw, "dh" to item.dh)) put(name, by.toDouble())
@@ -173,6 +174,7 @@ object Setups {
             "iconSize" to Setting({ iconSize }) { iconSize = it.coerceIn(44, 96) },
             "across" to Setting({ across }) { across = it.coerceIn(20, 200) },
             "down" to Setting({ down }) { down = it.coerceIn(0, 100) },
+            "tiles" to Setting({ tiles }) { tiles = it.coerceIn(0, 2) },
             "symbol" to Setting({ symbol }) { symbol = it.coerceIn(40, 80) },
             "accent" to Setting({ accent }) { accent = it },
             "weight" to Setting({ weight }) { weight = it.coerceIn(-200, 300) },
@@ -268,6 +270,12 @@ object Setups {
             all = all + if (snap) fit.snapped else fit
             if (fit.kind == Kind.CLOCK || fit.kind == Kind.FOCUS) Dial.read(from.optString("face")).keep(fit.id)
             if (fit.kind == Kind.WEATHER) store.setNote(fit.id, from.optString("look").take(20))
+            // The file may come from anywhere, so only what is known gets in.
+            store.setOptions(fit.id, "")
+            for (part in from.optString("options").take(400).split(';')) {
+                val option = Option.entries.firstOrNull { it.name == part.substringBefore('=') } ?: continue
+                part.substringAfter('=').toIntOrNull()?.takeIf { it in 0..9 }?.let { store.setOption(fit.id, option, it) }
+            }
         }
         // Setups from before spacing could be changed were made with these.
         store.run { across = 100; down = 100; symbol = 60; drawerLabels = true; this.snap = true }

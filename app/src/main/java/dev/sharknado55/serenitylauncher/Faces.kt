@@ -13,19 +13,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -105,23 +113,24 @@ fun ClockFace(
     val minute = time.format(DateTimeFormatter.ofPattern("mm"))
     val thin = SpanStyle(fontWeight = FontWeight(300))
     // Sized for zeros, so the time keeps its size from minute to minute.
-    @Composable fun Digits(style: TextStyle, wide: Float, tall: Float, line: String = ":", first: SpanStyle = SpanStyle(), last: SpanStyle = thin) {
+    @Composable fun Digits(style: TextStyle, wide: Float, tall: Float, line: String = ":", first: SpanStyle = SpanStyle(), last: SpanStyle = thin, hollow: Boolean = false) {
         fun text(hour: String, minute: String) = buildAnnotatedString {
             withStyle(first) { append(hour) }
             withStyle(last) { append(line + minute) }
         }
         val size = fit(text("00", "00"), style, wide, tall).coerceAtMost(most)
-        BasicText(text(hour, minute), style = style.copy(fontSize = size.sp), softWrap = false)
+        val sized = style.copy(fontSize = size.sp)
+        if (!hollow) return BasicText(text(hour, minute), style = sized, softWrap = false)
+        var placed by remember { mutableStateOf<TextLayoutResult?>(null) }
+        BasicText(text(hour, minute), Modifier.outlined(hour, sized.copy(letterSpacing = first.letterSpacing)) { placed }, sized, { placed = it }, softWrap = false)
     }
     when (face) {
         Face.Classic -> Digits(base, wide, tall)
         Face.Stacked -> Digits(base, wide, tall, "\n")
         Face.Light -> Digits(base.copy(fontWeight = FontWeight(200)), wide, tall, last = SpanStyle())
         Face.Heavy -> Digits(base.copy(fontWeight = FontWeight(900)), wide, tall, last = SpanStyle(color = accent))
-        Face.Outline -> {
-            val line = with(LocalDensity.current) { 2.dp.toPx() }
-            Digits(base.copy(shadow = null), wide, tall, first = SpanStyle(drawStyle = Stroke(line)), last = SpanStyle())
-        }
+        // A little further apart, so the lines of two digits never touch.
+        Face.Outline -> Digits(base.copy(shadow = null), wide, tall, first = SpanStyle(color = Color.Transparent, letterSpacing = (-0.02).em), last = SpanStyle(), hollow = true)
         Face.Spoken -> {
             fun text(lead: String, name: String, clock: Boolean) = buildAnnotatedString {
                 val soft = if (narrow) lead.replace(' ', '\n') else lead
@@ -155,6 +164,30 @@ fun ClockFace(
                 Words(if (narrow) left.short else left.text, Type.body.let { if (lit) it.lit() else it }, lines = 1)
             }
         }
+    }
+}
+
+/**
+ * Draws the outline of the [start] of a text, which leaves it blank itself. Many fonts build a digit from pieces that lie
+ * over each other, so the pieces are joined first. Otherwise lines run right through a 4.
+ */
+@Composable
+private fun Modifier.outlined(start: String, style: TextStyle, placed: () -> TextLayoutResult?): Modifier {
+    val face by LocalFontFamilyResolver.current.resolve(style.fontFamily, style.fontWeight ?: FontWeight.Normal)
+    return drawWithCache {
+        val text = placed()
+        val shape = android.graphics.Path()
+        if (text != null) {
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.SUBPIXEL_TEXT_FLAG)
+            paint.typeface = face as? android.graphics.Typeface
+            paint.textSize = style.fontSize.toPx()
+            paint.letterSpacing = style.letterSpacing.value
+            val raw = android.graphics.Path()
+            paint.getTextPath(start, 0, start.length, text.getLineLeft(0), text.getLineBaseline(0), raw)
+            if (!shape.op(raw, android.graphics.Path(), android.graphics.Path.Op.UNION)) shape.set(raw)
+        }
+        val path = shape.asComposePath()
+        onDrawBehind { drawPath(path, style.color, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round)) }
     }
 }
 

@@ -78,6 +78,8 @@ class Store(context: Context) {
     var down by int("look.down", 100)
     /** How much of its tile a glyph fills, in percent. */
     var symbol by int("look.symbol", 60)
+    /** What icons are made of: 0 glass, 1 light and 2 dark tiles in the accent colour, see [Tones]. */
+    var tiles by int("look.tiles", 0)
     /** 0 means "take it from the wallpaper". */
     var accent by int("look.accent", 0)
     /** Names from [Lettering], or [Lettering.OWN]. An empty clock font is the same as the rest. */
@@ -168,6 +170,16 @@ class Store(context: Context) {
     /** What a widget keeps for itself: a note's text, a clock's style, a routine's lines, a countdown's "date|name". */
     fun note(id: Int): androidx.compose.runtime.State<String> = kept("note:$id")
     fun setNote(id: Int, text: String) = keep("note:$id", text)
+
+    /** What was changed on a widget's page, as "Title=0;Days=1". Only what differs from the start is kept. */
+    fun options(id: Int): String = kept("options:$id").value
+    fun setOptions(id: Int, text: String) = keep("options:$id", text)
+    fun option(id: Int, option: Option): Int =
+        options(id).split(';').firstOrNull { it.substringBefore('=') == option.name }?.substringAfter('=')?.toIntOrNull() ?: option.first
+    fun setOption(id: Int, option: Option, value: Int) {
+        val rest = options(id).split(';').filter { it.isNotEmpty() && it.substringBefore('=') != option.name }
+        setOptions(id, (if (value == option.first) rest else rest + "${option.name}=$value").joinToString(";"))
+    }
 
     // The day. A new one starts at four at night, so a late evening still counts as today.
 

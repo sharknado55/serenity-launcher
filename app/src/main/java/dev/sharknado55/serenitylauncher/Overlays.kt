@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,11 +71,17 @@ private val REASONS = listOf("Reply to someone", "Post something", BORED)
 
 // Hold an icon
 
-/** A glass card that is pulled out of whatever is at [bounds] like a drop, and hangs on to it until it is too far away. */
+private enum class Side { Above, Below, Beside }
+
+/**
+ * A glass card that is pulled out of whatever is at [bounds] like a drop, and hangs on to it until it is too far away.
+ * With [aside] it never lies over what it came from: a card too tall for the room above and below goes to the side,
+ * and what is there moves over by [aside] when the card needs its place.
+ */
 @Composable
-private fun Popup(bounds: Rect, width: Dp, amount: () -> Float, content: @Composable ColumnScope.() -> Unit) {
+private fun Popup(bounds: Rect, width: Dp, amount: () -> Float, aside: MutableFloatState? = null, content: @Composable ColumnScope.() -> Unit) {
     var card by remember { mutableStateOf(Rect.Zero) }
-    var up by remember { mutableStateOf<Boolean?>(null) }
+    var side by remember { mutableStateOf<Side?>(null) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     /** The glass on its way from the icon to the card. */
     fun body(v: Float): Rect {
@@ -90,27 +97,41 @@ private fun Popup(bounds: Rect, width: Dp, amount: () -> Float, content: @Compos
     }.drawBehind {
         if (card.isEmpty || bounds.isEmpty) return@drawBehind
         val body = body(amount())
+        val held = bounds.center + Offset((aside?.floatValue ?: 0f) * amount(), 0f)
         val corner = minOf(32.dp.toPx(), body.minDimension / 2)
         // The neck sits on the part of the card that is closest to the icon.
         val r = minOf(bounds.width / 2, body.minDimension / 2)
         val near = Offset(
-            maxOf(minOf(bounds.center.x, body.right - r), body.left + r),
-            maxOf(minOf(bounds.center.y, body.bottom - r), body.top + r),
+            maxOf(minOf(held.x, body.right - r), body.left + r),
+            maxOf(minOf(held.y, body.bottom - r), body.top + r),
         )
-        pour(round(body, corner).with(neck(bounds.center, bounds.width * 0.48f, near, r, 13.dp.toPx())), paint, listOf(Blob(body, corner), Blob(Rect(bounds.center, bounds.width * 0.48f), bounds.width)))
+        pour(round(body, corner).with(neck(held, bounds.width * 0.48f, near, r, 13.dp.toPx())), paint, listOf(Blob(body, corner), Blob(Rect(held, bounds.width * 0.48f), bounds.width)))
     })
     Column(
         Modifier
             .layout { measurable, limits ->
-                val it = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
                 val gap = 18.dp.roundToPx()
                 val edge = 14.dp.roundToPx()
+                // The held icon is a tenth bigger than its place.
+                val grown = (bounds.width * 0.05f).roundToInt()
+                val most = if (aside == null) limits.maxWidth else limits.maxWidth - 3 * edge - bounds.width.roundToInt() - 2 * grown
+                val it = measurable.measure(limits.copy(minWidth = 0, minHeight = 0, maxWidth = most))
                 val right = bounds.center.x > limits.maxWidth / 2f
-                val x = (if (right) bounds.right - it.width else bounds.left).roundToInt().coerceIn(edge, limits.maxWidth - it.width - edge)
                 // Once it is open it stays on its side, even when what is in it changes.
-                val above = up ?: (bounds.top - it.height - gap > 40.dp.toPx()).also { side -> up = side }
-                val y = if (above) (bounds.top.roundToInt() - it.height - gap).coerceAtLeast(3 * edge)
-                else (bounds.bottom.roundToInt() + gap).coerceAtMost(limits.maxHeight - it.height - 2 * edge)
+                val on = side ?: when {
+                    bounds.top - it.height - gap > 40.dp.toPx() -> Side.Above
+                    aside == null || bounds.bottom + gap + it.height <= limits.maxHeight - 2 * edge -> Side.Below
+                    else -> Side.Beside
+                }.also { side = it }
+                val x = if (on != Side.Beside) (if (right) bounds.right - it.width else bounds.left).roundToInt().coerceIn(edge, limits.maxWidth - it.width - edge) else {
+                    val at = if (right) bounds.left.roundToInt() - grown - edge - it.width else bounds.right.roundToInt() + grown + edge
+                    at.coerceIn(edge, limits.maxWidth - it.width - edge).also { x -> aside?.floatValue = (x - at).toFloat() }
+                }
+                val y = when (on) {
+                    Side.Above -> (bounds.top.roundToInt() - it.height - gap).coerceAtLeast(3 * edge)
+                    Side.Below -> (bounds.bottom.roundToInt() + gap).coerceAtMost(limits.maxHeight - it.height - 2 * edge)
+                    Side.Beside -> (bounds.center.y - it.height / 2f).roundToInt().coerceAtMost(limits.maxHeight - it.height - 2 * edge).coerceAtLeast(3 * edge)
+                }
                 card = Rect(Offset(x.toFloat(), y.toFloat()), Size(it.width.toFloat(), it.height.toFloat()))
                 layout(limits.maxWidth, limits.maxHeight) {
                     it.placeWithLayer(x, y) {
@@ -162,7 +183,8 @@ fun AppMenu(ui: Ui) = Presence(ui.menu, Motion.drip(), { ui.underMenu.picture !=
     Unfocus(ui, ui.underMenu, menu, ui.menu != null, amount, close)
     CompositionLocalProvider(LocalMoves provides { amount() }) {
         val bounds = menu.bounds
-        Popup(bounds, 276.dp, amount) {
+        val aside = remember(menu) { mutableFloatStateOf(0f) }
+        Popup(bounds, 276.dp, amount, aside) {
             Words(app.label, Type.name, Modifier.padding(16.dp, 12.dp, 16.dp, 8.dp), lines = 2)
             if (choosing) {
                 for (name in CATEGORIES) MenuRow(Sign.category(name), name, chosen = name == app.category) {
@@ -193,7 +215,7 @@ fun AppMenu(ui: Ui) = Presence(ui.menu, Motion.drip(), { ui.underMenu.picture !=
         }
         // Over the neck, so the card hangs on the icon itself.
         Tile(app, with(density) { bounds.width.toDp() }, Modifier
-            .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+            .offset { IntOffset((bounds.left + aside.floatValue * amount()).roundToInt(), bounds.top.roundToInt()) }
             .graphicsLayer { val v = amount(); scaleX = 1f + 0.1f * v; scaleY = scaleX; alpha = if (ui.menu == null && v < 0.05f) 0f else 1f })
     }
 }

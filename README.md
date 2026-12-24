@@ -40,7 +40,7 @@ Some apps swallow an hour. Serenity can **pause before it opens them**: it asks 
 <img src="docs/images/widget-compass.png" width="22%" alt="Compass widget">
 </p>
 
-To-do list, routine, focus timer, water, countdown, brain dump, done today, weather, calendar, clock, note, battery, photo and compass. Widgets from other apps work too.
+To-do list, routine, focus timer, water, countdown, brain dump, done today, weather, calendar, clock, note, battery, photo and compass. Each one has its own page of options for what it shows. Widgets from other apps work too.
 
 ## Glass that shows your wallpaper
 
@@ -56,7 +56,7 @@ Fourteen come with Serenity, or use a photo of yours. Bright ones are darkened a
 
 ## Make it yours
 
-- **Your look:** eight clock styles, nine fonts or your own, icon packs, and the size, spacing and roundness of icons. Turn off the grid to put things anywhere, also over each other.
+- **Your look:** eight clock styles, nine fonts or your own, icon packs or Material icons in your accent colour, and the size, spacing and roundness of icons. Turn off the grid to put things anywhere, also over each other.
 - **Setups:** keep pages, look, gestures and wallpaper together, switch between them, and export or import them as a file.
 - **Search with a swipe down:** your most used apps, app shortcuts, and searches on Google, YouTube, the Play Store, Maps and more.
 - **Quick ways around:** swipe or double tap an icon to open something else, put apps in folders, and find the rest in a drawer sorted into categories, within reach of your thumb.

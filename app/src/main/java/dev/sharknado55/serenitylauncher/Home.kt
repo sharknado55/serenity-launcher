@@ -296,7 +296,8 @@ private fun RollTile(ui: Ui, app: App, roll: Roll, size: Dp, modifier: Modifier)
     val to = ui.appsOf(roll.act).take(4).mapNotNull { calm.glyphs[it.key] }
     val folder = roll.act.kind == Act.FOLDER
     val accent = calm.wallpaper.accent
-    Canvas(modifier.size(size).glass(radius, shared = true).clip(RoundedCornerShape(radius))) {
+    val tones = Tones.now
+    Canvas(modifier.size(size).plate(radius).clip(RoundedCornerShape(radius))) {
         val side = this.size.width
         val turn = roll.amount.value
         val way = Offset(roll.swipe.x * side, roll.swipe.y * side)
@@ -306,7 +307,7 @@ private fun RollTile(ui: Ui, app: App, roll: Roll, size: Dp, modifier: Modifier)
             val edge = (wide - inner) / 2
             drawImage(
                 glyph.image, dstOffset = IntOffset((at.x + edge).roundToInt(), (at.y + edge).roundToInt()),
-                dstSize = IntSize(inner.roundToInt(), inner.roundToInt()), filterQuality = FilterQuality.Medium,
+                dstSize = IntSize(inner.roundToInt(), inner.roundToInt()), colorFilter = if (glyph.bare) tones?.picture else tones?.ink, filterQuality = FilterQuality.Medium,
             )
         }
         from?.let { glyph(it, way * turn, side) }

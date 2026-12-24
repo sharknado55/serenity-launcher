@@ -159,20 +159,117 @@ fun ColumnScope.TaskList(ui: Ui) {
 
 // What a widget can change
 
-fun editable(item: Item) = item.kind in listOf(Kind.CLOCK, Kind.FOCUS, Kind.WATER, Kind.ROUTINE, Kind.COUNTDOWN, Kind.WEATHER)
+fun editable(item: Item) = !item.icon && item.kind != Kind.OTHER
 
 @Composable
 fun ColumnScope.WidgetEditor(ui: Ui, id: Int) {
     val store = calm.store
     val item = store.items.orEmpty().firstOrNull { it.id == id } ?: return
     when (item.kind) {
-        Kind.ROUTINE -> RoutineEditor(item)
-        Kind.COUNTDOWN -> CountdownEditor(item)
+        Kind.ROUTINE -> {
+            RoutineEditor(item)
+            Section("Look")
+            Group {
+                Show(item, Option.Ticked, "Ticked ones", "They go to the end of the list")
+                Show(item, Option.Count, "Count", "How many are done, on a wide widget")
+                WordSize(item)
+            }
+        }
+        Kind.COUNTDOWN -> {
+            CountdownEditor(item)
+            Section("Look")
+            Group {
+                Pick("Counts in", listOf("Days", "Weeks"), item[Option.Weeks]) { item[Option.Weeks] = it }
+                Toggle("The date", "Below the days", item[Option.Date].let { if (it < 0) item.h > 2 else it == 1 }) { item[Option.Date] = if (it) 1 else 0 }
+            }
+        }
         Kind.WEATHER -> WeatherEditor(ui, item)
         Kind.WATER -> Group {
             Slider("Today", store.water, 0..maxOf(store.waterGoal, store.water), "", { if (it == 1) "1 glass" else "$it glasses" }) { store.water = it }
             Slider("Goal", store.waterGoal, 3..16, "", { "$it glasses" }) { store.waterGoal = it }
             Slider("One glass", store.waterMl / 50, 2..15, "", { "${it * 50} ml" }) { store.waterMl = it * 50 }
+            Show(item, Option.Litres, "Litres", "On a wide or tall widget")
+        }
+        Kind.TODO -> {
+            Sample(ui, item)
+            Group {
+                Show(item, Option.One, "The one thing", "Turn it off if Focus already shows it")
+                Show(item, Option.Title, "Heading")
+                if (item.has(Option.Title)) {
+                    Show(item, Option.Add, "Button to add")
+                    Show(item, Option.Count, "Count", "On a wide widget")
+                }
+                WordSize(item)
+            }
+        }
+        Kind.CALENDAR -> {
+            Sample(ui, item)
+            Group {
+                Either(ui, item, Option.Events, "Events", Option.Tasks)
+                if (item.has(Option.Events)) {
+                    Show(item, Option.AllDay, "All-day events", "Holidays and birthdays too")
+                    Show(item, Option.Times, "Times")
+                }
+                Either(ui, item, Option.Tasks, "Tasks", Option.Events, "The first three of your to-do list, to tick here")
+                if (item.has(Option.Events)) Pick("Looks ahead", listOf("Today", "3 days", "Week", "2 weeks"), item[Option.Days]) { item[Option.Days] = it }
+                WordSize(item)
+            }
+        }
+        Kind.NOTE -> {
+            Sample(ui, item)
+            Group {
+                Show(item, Option.Title, "Big first line")
+                Show(item, Option.Icon, "Icon")
+                Pick("Side", listOf("Left", "Centre"), item[Option.Centred]) { item[Option.Centred] = it }
+                WordSize(item)
+            }
+        }
+        Kind.TIMER -> {
+            Sample(ui, item)
+            Group {
+                Pick("A tap starts", listOf("Ask me", "15 m", "25 m", "45 m"), item[Option.Start]) { item[Option.Start] = it }
+                Show(item, Option.Task, "Your task", "Beside the disc, on a wide widget")
+            }
+        }
+        Kind.DONE -> {
+            Sample(ui, item)
+            Group {
+                Either(ui, item, Option.Number, "Big number", Option.Names)
+                Either(ui, item, Option.Names, "What you finished", Option.Number)
+                WordSize(item)
+            }
+        }
+        Kind.THOUGHT -> {
+            Sample(ui, item)
+            Group {
+                Show(item, Option.Newest, "Your newest thought", "Instead of the question")
+                Show(item, Option.Count, "Count", "On a wide widget")
+                WordSize(item)
+            }
+        }
+        Kind.BATTERY -> {
+            Sample(ui, item)
+            Group {
+                Show(item, Option.Accent, "Accent colour")
+                Show(item, Option.Icon, "Icon")
+                Show(item, Option.Full, "Time until full", "While charging, if your phone knows it")
+            }
+        }
+        Kind.COMPASS -> {
+            Sample(ui, item)
+            Group {
+                Show(item, Option.Degrees, "Degrees")
+                Show(item, Option.Letters, "East, south and west")
+            }
+        }
+        Kind.PHOTO -> {
+            Sample(ui, item)
+            Group {
+                Link(Sign.Photo, "Choose another photo", "Serenity keeps its own copy") { (ui.activity as MainActivity).pickPhoto(item.id) }
+                Pick("Shows", listOf("Fill the space", "Whole photo"), item[Option.Whole]) { item[Option.Whole] = it }
+                // Square glass would stick out behind round corners.
+                Pick("Corners", listOf("Rounded", "Round"), item[Option.Round]) { item[Option.Round] = it; if (it == 1) ui.change(item, item.copy(glass = false)) }
+            }
         }
         Kind.FOCUS -> {
             Section("Shows")
@@ -182,11 +279,16 @@ fun ColumnScope.WidgetEditor(ui: Ui, id: Int) {
                     if (parts.isEmpty()) ui.say("One part has to stay")
                     else ui.change(item, item.copy(ref = parts.joinToString(",") { it.name }))
                 }
+                if (Part.Also in item.parts) Slider("How many", item[Option.Most].takeIf { it > 0 } ?: 3, 1..6, "", { "Up to $it" }) { item[Option.Most] = it }
             }
         }
     }
     if (item.kind == Kind.CLOCK || item.kind == Kind.FOCUS && Part.Clock in item.parts) {
         ClockEditor(ui, item)
+        if (item.kind == Kind.CLOCK) {
+            Spacer(Modifier.height(12.dp))
+            Group { Show(item, Option.Alarm, "Next alarm", "Below the date, within a day of it") }
+        }
         Section("Clock style")
         Faces(item)
         Group { Link(Sign.Letters, "Clock font", fontName(store.clockFont.ifEmpty { store.font })) { ui.sheet = null; ui.fontForClock = true; ui.settings = "Fonts" } }
@@ -196,19 +298,34 @@ fun ColumnScope.WidgetEditor(ui: Ui, id: Int) {
         Group { Link(Sign.Bell, "Reminders", remindersNow()) { ui.sheet = null; ui.settings = "Reminders" } }
         Spacer(Modifier.height(12.dp))
     }
-    Group { Toggle("Glass behind it", "", item.glass) { ui.change(item, item.copy(glass = it)) } }
+    // A photo that fills its place covers the glass.
+    if (item.kind != Kind.PHOTO || item.has(Option.Whole) && !item.has(Option.Round)) Group { Toggle("Glass behind it", "", item.glass) { ui.change(item, item.copy(glass = it)) } }
     Spacer(Modifier.height(16.dp))
     Pill("Done", Modifier.fillMaxWidth(), strong = true) { ui.sheet = null }
 }
 
-/** Where the clock is in its widget, how big and in which colour, with the widget as it will look. */
+/** Something a widget can show or leave out. */
 @Composable
-private fun ClockEditor(ui: Ui, item: Item) {
-    val store = calm.store
-    val dial = Dial.of(item.id)
-    val focus = item.kind == Kind.FOCUS
-    fun change(to: Dial) = to.keep(item.id)
-    Section("Clock")
+fun Show(item: Item, option: Option, title: String, detail: String = "") = Toggle(title, detail, item.has(option)) { item[option] = if (it) 1 else 0 }
+
+/** The same, but [other] has to be there when this is not, or the widget would be empty. */
+@Composable
+private fun Either(ui: Ui, item: Item, option: Option, title: String, other: Option, detail: String = "") = Toggle(title, detail, item.has(option)) {
+    if (it || item.has(other)) item[option] = if (it) 1 else 0 else ui.say("One of them has to stay")
+}
+
+@Composable
+private fun Pick(title: String, names: List<String>, chosen: Int, onPick: (Int) -> Unit) {
+    Words(title, Type.body, Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
+    Choice(names, chosen, onPick)
+}
+
+@Composable
+private fun WordSize(item: Item) = Pick("Words", listOf("Small", "Normal", "Large"), item[Option.Text]) { item[Option.Text] = it }
+
+/** The widget as it will look, out of reach of the finger. */
+@Composable
+private fun Sample(ui: Ui, item: Item) {
     val density = LocalDensity.current
     val full = ui.grid.size(item)
     // A very tall widget is shown smaller, so the choices below stay in view.
@@ -220,15 +337,22 @@ private fun ClockEditor(ui: Ui, item: Item) {
     }
     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(with(density) { (full.height * shrink).toDp() }), Alignment.Center) {
         Box(Modifier.requiredSize(with(density) { full.width.toDp() }, with(density) { full.height.toDp() }).graphicsLayer { scaleX = shrink; scaleY = shrink }.then(plate)) {
-            if (focus) FocusFace(ui, item) else CalmWidget(ui, item)
+            if (item.kind == Kind.FOCUS) FocusFace(ui, item) else CalmWidget(ui, item)
         }
         Box(Modifier.fillMaxSize().blocks())
     }
     Spacer(Modifier.height(16.dp))
-    @Composable fun Pick(title: String, names: List<String>, chosen: Int, onPick: (Int) -> Unit) {
-        Words(title, Type.body, Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
-        Choice(names, chosen, onPick)
-    }
+}
+
+/** Where the clock is in its widget, how big and in which colour, with the widget as it will look. */
+@Composable
+private fun ClockEditor(ui: Ui, item: Item) {
+    val store = calm.store
+    val dial = Dial.of(item.id)
+    val focus = item.kind == Kind.FOCUS
+    fun change(to: Dial) = to.keep(item.id)
+    Section("Clock")
+    Sample(ui, item)
     Group {
         Slider("Size", dial.size.coerceAtMost(if (focus) 160 else 100), 40..if (focus) 160 else 100, "%") { change(dial.copy(size = it)) }
         Pick("Side", listOf("Left", "Centre", "Right"), dial.side ?: if (focus && store.clockFirst) 1 else 0) { change(dial.copy(side = it)) }

@@ -53,14 +53,14 @@ object Agenda {
         }.getOrNull()
     }
 
-    /** Events from today until a week from now, in order. */
-    fun coming(context: Context): List<Plan> {
+    /** Events from today on, for this many days, in order. */
+    fun coming(context: Context, days: Int): List<Plan> {
         if (!allowed(context)) return emptyList()
         val now = System.currentTimeMillis()
         val today = LocalDate.now()
         val uri = Instances.CONTENT_URI.buildUpon().let {
             ContentUris.appendId(it, now)
-            ContentUris.appendId(it, now + 7 * DAY)
+            ContentUris.appendId(it, now + days * DAY)
             it.build()
         }
         return runCatching {
@@ -74,7 +74,7 @@ object Agenda {
                         // Android stores all-day events in UTC.
                         val at = Instant.ofEpochMilli(start).atZone(if (whole) ZoneOffset.UTC else ZoneId.systemDefault())
                         val day = at.toLocalDate()
-                        if (whole && day < today) continue
+                        if (whole && day < today || day >= today.plusDays(days.toLong())) continue
                         add(Plan(it.getString(0).orEmpty().ifBlank { "Event" }, maxOf(day, today), if (whole) null else at.toLocalTime(), start))
                     }
                 }.sortedWith(compareBy({ it.day }, { it.time ?: LocalTime.MIN })).distinctBy { listOf(it.title, it.day, it.time) }

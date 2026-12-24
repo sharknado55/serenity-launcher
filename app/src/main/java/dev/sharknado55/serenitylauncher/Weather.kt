@@ -349,6 +349,7 @@ fun WeatherWidget(ui: Ui, item: Item) {
     val now = forecast?.now(time)
     val tint = if (calm.store.note(item.id).value == TINT) calm.wallpaper.accent else null
     val (wide, tall) = with(LocalDensity.current) { ui.grid.size(item).let { it.width.toDp().value to it.height.toDp().value } }
+    val rain = item.has(Option.Rain)
     val label = if (now == null) "Weather" else "Weather, ${degrees(now.temp)}, ${wordsFor(now.code, now.day)}"
     Box(Modifier.fillMaxSize().tap(label = label) { ui.sheet = if (now != null) Sheet.Sky(item.id) else Sheet.Widget(item.id) }.clipToBounds()) {
         if (now == null) return@Box Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -361,7 +362,7 @@ fun WeatherWidget(ui: Ui, item: Item) {
             Words(degrees(now.temp), Type.head.copy(fontSize = if (item.w > 1) 36.sp else 30.sp), lines = 1)
             if (item.w > 2) Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Words(wordsFor(now.code, now.day), Type.body, lines = 1)
-                today?.let { Range(it, item.w > 3) }
+                today?.let { Range(it, item.w > 3 && rain) }
             }
         }
         if (item.w < 3) return@Box Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -375,20 +376,22 @@ fun WeatherWidget(ui: Ui, item: Item) {
                 Words(wordsFor(now.code, now.day), Type.body, lines = 1)
                 today?.let { Range(it, false, Modifier.padding(top = 4.dp)) }
                 val rest = tall - 32 - 56 - 60
-                if (rest > 60) for (day in forecast.days(time).drop(1).take((rest / 34).toInt())) DayRow(day, tint, Modifier.height(34.dp), short = true)
+                if (rest > 60 && item.has(Option.Week)) for (day in forecast.days(time).drop(1).take((rest / 34).toInt())) DayRow(day, tint, Modifier.height(34.dp), short = true)
             }
         }
         Column(Modifier.fillMaxSize().padding(18.dp, 0.dp)) {
             var left = tall - HEAD
-            Head(now, today, tint, Modifier.height(minOf(HEAD, tall).dp))
-            if (left >= HOURS + 6) {
+            // Alone it sits in the middle.
+            val alone = !item.has(Option.Hours) && !item.has(Option.Week)
+            Head(now, today, tint, Modifier.height((if (alone) tall else minOf(HEAD, tall)).dp), rain)
+            if (left >= HOURS + 6 && item.has(Option.Hours)) {
                 left -= HOURS + 6
                 Hours(forecast.hours(time).take(((wide - 36) / 50).toInt()), tint, Modifier.height(HOURS.dp).fillMaxWidth())
             }
             // Whole days only, spread over what is left.
-            val days = forecast.days(time).drop(1).take(((left - 8) / 38).toInt().coerceAtLeast(0))
+            val days = if (!item.has(Option.Week)) emptyList() else forecast.days(time).drop(1).take(((left - 8) / 38).toInt().coerceAtLeast(0))
             if (days.isNotEmpty()) Column(Modifier.weight(1f).padding(top = 4.dp, bottom = 10.dp), Arrangement.SpaceEvenly) {
-                for (day in days) DayRow(day, tint, Modifier.heightIn(min = 32.dp))
+                for (day in days) DayRow(day, tint, Modifier.heightIn(min = 32.dp), rain = rain)
             }
         }
     }
@@ -399,12 +402,12 @@ private const val HEAD = 100f
 private const val HOURS = 86f
 
 @Composable
-private fun Head(now: Hour, today: Day?, tint: Color?, modifier: Modifier) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+private fun Head(now: Hour, today: Day?, tint: Color?, modifier: Modifier, rain: Boolean = true) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
     SkyIcon(now.code, now.day, 62.dp, tint)
     Words(degrees(now.temp), Type.head.copy(fontSize = 52.sp), lines = 1)
     Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), Alignment.End) {
         Words(wordsFor(now.code, now.day), Type.body, align = TextAlign.End, lines = 2)
-        today?.let { Range(it, true) }
+        today?.let { Range(it, rain) }
     }
 }
 
@@ -439,12 +442,12 @@ private fun Hours(hours: List<Hour>, tint: Color?, modifier: Modifier, wide: Dp?
 }
 
 @Composable
-private fun DayRow(day: Day, tint: Color?, modifier: Modifier, short: Boolean = false, today: Boolean = false) =
+private fun DayRow(day: Day, tint: Color?, modifier: Modifier, short: Boolean = false, today: Boolean = false, rain: Boolean = true) =
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(if (short) 6.dp else 12.dp), Alignment.CenterVertically) {
         SkyIcon(day.code, true, 26.dp, tint)
         val name = day.date.format(DateTimeFormatter.ofPattern(if (short) "EEE" else "EEEE"))
         Words(if (today) "Today" else name, Type.body, Modifier.weight(1f), lines = 1)
-        if (!short && day.rain >= 10) Words("${day.rain}%", Type.small, color = if (tint != null) lerp(tint, Color.White, 0.4f) else wet, lines = 1)
+        if (!short && rain && day.rain >= 10) Words("${day.rain}%", Type.small, color = if (tint != null) lerp(tint, Color.White, 0.4f) else wet, lines = 1)
         Words(degrees(day.high), Type.body, Modifier.width(if (short) 32.dp else 38.dp), align = TextAlign.End, lines = 1)
         if (!short) Words(degrees(day.low), Type.body, Modifier.width(38.dp), Ink.soft, TextAlign.End, 1)
     }
@@ -517,6 +520,9 @@ fun ColumnScope.WeatherEditor(ui: Ui, item: Item) {
     Group {
         Choice(listOf("Celsius", "Fahrenheit"), if (store.weatherFahrenheit) 1 else 0) { store.weatherFahrenheit = it == 1 }
         Toggle("Accent colour", "Draws the weather in your accent instead of its own colours", store.note(item.id).value == TINT) { store.setNote(item.id, if (it) TINT else "") }
+        Show(item, Option.Hours, "Next hours", "When there is room for them")
+        Show(item, Option.Week, "Next days", "When there is room for them")
+        Show(item, Option.Rain, "Chance of rain")
     }
     Words(
         "This is the only thing Serenity goes online for. Open-Meteo gets the city you type and the place, rounded to about a kilometre. Nothing else is sent.",

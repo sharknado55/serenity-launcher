@@ -42,12 +42,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -172,9 +174,17 @@ private fun Bar(ui: Ui, names: List<String>, modifier: Modifier) {
     val now by remember { derivedStateOf { ui.tab.value.roundToInt() } }
     val place = remember { Anchor() }
     val moves = LocalMoves.current
-    Row(modifier.navigationBarsPadding().padding(16.dp).height(BAR), Arrangement.spacedBy(12.dp)) {
+    // Once the drawer is up, the search button drips off the end of the bar.
+    val open by remember { derivedStateOf { ui.drawer.targetValue >= 1f && !ui.search } }
+    val split = rememberSplit(open)
+    val whole = remember { Anchor() }
+    Row(modifier.navigationBarsPadding().padding(16.dp).height(BAR).onPlaced { whole.at = it }.drawBehind {
+        moves()
+        val at = whole.at?.takeIf { it.isAttached }?.positionInRoot() ?: return@drawBehind
+        translate(-at.x, -at.y) { dripping(Rect(at, size), split.value, whole.paint) }
+    }, Arrangement.spacedBy(12.dp)) {
         Row(
-            Modifier.weight(1f).glass(BAR / 2).onPlaced { place.at = it }.drawBehind {
+            Modifier.weight(1f).onPlaced { place.at = it }.drawBehind {
                 if (names.isEmpty()) return@drawBehind
                 moves()
                 val slot = size.width / names.size
@@ -197,7 +207,7 @@ private fun Bar(ui: Ui, names: List<String>, modifier: Modifier) {
                 ) { SignIcon(Sign.category(name), 28.dp) }
             }
         }
-        RoundButton(Sign.Search, "Search", BAR) { ui.search = true }
+        Box(Modifier.dripped(split).tap(label = "Search") { ui.search = true }.size(BAR), Alignment.Center) { SignIcon(Sign.Search, BAR * 0.42f) }
     }
 }
 
@@ -243,7 +253,7 @@ private fun Search(ui: Ui, amount: () -> Float) {
                         app, size, Modifier.onGloballyPositioned { bounds[app.key] = it.boundsInRoot() },
                         calm.store.radius.dp * (size / calm.store.iconSize.dp),
                     )
-                    if (best && typed.isNotBlank()) SignIcon(Sign.Enter, 24.dp, color = Ink.bright(calm.wallpaper.accent))
+                    if (best) SignIcon(Sign.Enter, 24.dp, color = Ink.bright(calm.wallpaper.accent))
                     Words(app.label, if (best) Type.head else Type.large, lines = 1)
                 }
             }

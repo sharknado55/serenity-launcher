@@ -97,7 +97,7 @@ Springs only, always interruptible, scaled by the speed setting.
 Controls and glass that move do it like water (`Liquid.kt`). Text, lists and the pause screen never do.
 
 - Switch knobs, choice pills, category highlight and page dots have a front that hurries ahead and a back that follows. The longer they get, the thinner.
-- Two shapes that come close join in a neck, which thins out and snaps: page dots, a menu or folder pulled out of its icon, the settings button dripping off the search bar, two icons about to become a folder, the buttons under a widget.
+- Two shapes that come close join in a neck, which thins out and snaps: page dots, a menu or folder pulled out of its icon, the settings button dripping off the search bar, the search button dripping off the bar of the drawer once it is up, two icons about to become a folder, the buttons under a widget.
 - A glass of water sets the water widget swaying for just under three seconds.
 
 ## Home
@@ -107,7 +107,9 @@ Everything on home sits on the same grid: apps, folders, the Serene widgets and 
 - **No marks on icons.** An icon with gestures looks like any other.
 - **Widgets carry a line icon**, in the accent colour where it names the content.
 - **Focus** is the clock, what's next, the one task and the other tasks in one widget. While editing, its parts can be reordered, pulled out and dropped back by their grips. Anywhere else a drag moves the whole widget. When the widget is too small it leaves whole parts out, the task last, and never cuts one off. It has no row for adding things.
-- **Clock styles:** Classic, Stacked, Light, Heavy, Outline, In words, Hands, Day left. Each Clock and Focus widget also has its own side, height, size, colour and place for the date, shown on the widget itself while choosing.
+- **Time and dates open their app.** A tap on any clock opens the phone's clock app, a tap on a date or an event the calendar on that day.
+- **Clock styles:** Classic, Stacked, Light, Heavy, Outline, In words, Hands, Day left. Each Clock and Focus widget also has its own side, height, size, colour and place for the date, shown on the widget itself while choosing. Outline is one line around each digit: digits built from pieces are joined before the line is drawn.
+- **Every Serene widget has a page of choices**, reached by its "Edit" bubble: what it shows, how much of it, and the size of its words where it has any. The page starts with the widget as it will look. The first look is always the one it had before there were choices, and a widget can never be emptied by its choices. Choices go into setups; notes, photos and places do not. Widgets of other apps open their own page when they have one.
 - **Snap to grid** is on by default. Without it things stay exactly where they are dropped, widgets can have any size, and nothing makes room. What is picked in edit mode can be brought forward or sent back when it overlaps something. Where two things newly overlap, the smaller one goes on top, so nothing gets out of reach. Turning the grid back on puts everything in a cell again, with Undo.
 - **Photo and Compass** are Serene widgets too. The compass only runs while its page is in view.
 - **Edit bubbles:** what a picked widget can change drips out below its lower right corner as drops, which pinch off and flow back. A filled drop is on. Removing and Done stay in the bottom bar.
@@ -119,8 +121,8 @@ Everything on home sits on the same grid: apps, folders, the Serene widgets and 
 - **Daily widgets:** To-do list, Routine, Focus timer, Water, Countdown, Brain dump, Done today. A new day starts at 04:00.
 - **Small steps:** a task can be split up. Home then shows only the next step, with the task and "step 2 of 5" above it.
 - **Reminders** are ordinary notifications, only within the hours the user sets, and never two at the same moment. The to-do reminder is on by default; time check and water are off.
-- **Search** comes down with a swipe on home. The bar leads from behind the top edge, the apps fade in under it, most used first, and the settings button drips off its end. A small cross in the bar clears what was typed; a swipe up or Back closes it. Typing shows apps, then app shortcuts, then where else to search. Those searches are handed to the app or the browser, and a paused app pauses there too. The keyboard's button opens the first app, or the first place when no app matches, and an arrow in the accent colour stands in front of that name. Rows end in a chevron, and shortcuts have their own pictures. It sits at the top because it is pulled from there; the drawer keeps its own search near the thumb.
-- **The menu of an icon and an open folder** never hide what is behind them. Home, the drawer, a folder or the search stay in place, blurred, and only the held icon or the folder is sharp. They fade once the blurred picture is ready, so nothing flickers. Where apps can't read the wallpaper, Android blurs it.
+- **Search** comes down with a swipe on home. The bar leads from behind the top edge, the apps fade in under it, most used first, and the settings button drips off its end. A small cross in the bar clears what was typed; a swipe up or Back closes it. Typing shows apps, then app shortcuts, then where else to search. Those searches are handed to the app or the browser, and a paused app pauses there too. The keyboard's button opens the first app, also before anything is typed, or the first place when no app matches. An arrow in the accent colour stands in front of that name. Rows end in a chevron, and shortcuts have their own pictures. It sits at the top because it is pulled from there; the drawer keeps its own search near the thumb.
+- **The menu of an icon and an open folder** never hide what is behind them. Home, the drawer, a folder or the search stay in place, blurred, and only the held icon or the folder is sharp. They fade once the blurred picture is ready, so nothing flickers. Where apps can't read the wallpaper, Android blurs it. A menu never lies over its icon: it opens above, else below, else beside it, and the icon moves aside when the menu needs its place.
 - **Holding** something on home edits it. Only holding empty space opens "Make it yours".
 - **Editing:** pages shrink by 16% and show the free cells. Dragging starts at once. The bottom bar becomes the place to drop things for removal. Every removal can be undone.
 - **Folders:** drop an app on the middle of another. The ring grows when it would go in; further from the middle the two swap places. A folder shows its first four apps and holds twelve. A folder left with one app becomes that app.
@@ -132,5 +134,7 @@ A pale glass wave over two Lagoon drops, from the same renderer as the wallpaper
 ## Icons
 
 Icon pack first. Otherwise a clean white glyph: the app's own monochrome layer, else a mask of whatever differs from the icon's background. If that gives nothing usable, the app's initial.
+
+**Material icons** are a choice under Icons, off by default. Tiles then have a light or dark tone of the accent instead of glass, and symbols the opposite tone. Icons from a pack that are whole pictures get the same two tones. A gray accent gives gray icons.
 
 A glyph that comes out as one solid shape gets its inside back: the icon's two or three main colours become white at 100%, 68% and 36%, brightest first. Colours that only fade into each other count as one. An icon whose picture is in its background becomes a rounded picture in the same tones.

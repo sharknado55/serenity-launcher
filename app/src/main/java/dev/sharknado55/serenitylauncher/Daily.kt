@@ -140,17 +140,18 @@ fun Water(ui: Ui, item: Item) {
         },
     ) {
         val full = glasses >= goal
+        val amount = item.has(Option.Litres)
         val litres = "%.1f of %.1f L".format(glasses * store.waterMl / 1000f, goal * store.waterMl / 1000f)
         if (flat) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             SignIcon(if (full) Sign.Check else Sign.Drop, 28.dp)
             if (item.w > 1) Words("$glasses of $goal", Type.section, Modifier.weight(1f), lines = 1)
-            if (item.w > 2) Words(litres, Type.body, lines = 1)
+            if (item.w > 2 && amount) Words(litres, Type.body, lines = 1)
         } else Column(Modifier.fillMaxSize().padding(18.dp)) {
             SignIcon(if (full) Sign.Check else Sign.Drop, 26.dp)
             Spacer(Modifier.weight(1f))
             Words("$glasses", Type.clock.copy(fontSize = if (low) 46.sp else 64.sp), lines = 1)
             Words(if (item.w > 1) "of $goal glasses" else "of $goal", Type.body, lines = 1)
-            if (item.h > 2) Words(litres, Type.small, lines = 1)
+            if (item.h > 2 && amount) Words(litres, Type.small, lines = 1)
         }
     }
 }
@@ -200,19 +201,23 @@ fun TimerWidget(ui: Ui, item: Item) {
             if (left == 0L) SignIcon(Sign.Timer, 34.dp) else if (left < 0) SignIcon(Sign.Check, 38.dp, color = accent)
         }
     }
-    val says = if (left > 0) "${minutes(left)} left" else if (left < 0) "Time's up" else "Start a timer"
+    // A length picked on its page starts at once, without asking how long.
+    val start = LENGTHS[item[Option.Start].coerceIn(LENGTHS.indices)]
+    val says = if (left > 0) "${minutes(left)} left" else if (left < 0) "Time's up" else if (start > 0) "Start $start minutes" else "Start a timer"
     val tap = Modifier.fillMaxSize().tap(label = "Focus timer, $says") {
-        if (left < 0) Reminders.stopTimer(ui.activity) else ui.timer = true
+        if (left < 0) Reminders.stopTimer(ui.activity)
+        else if (left == 0L && start > 0) { Reminders.startTimer(ui.activity, start); ui.buzz() }
+        else ui.timer = true
     }
     if (item.h == 1 || item.w > item.h) Row(tap.padding(16.dp, 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         disc(Modifier.fillMaxHeight().aspectRatio(1f))
         if (item.w > 1) Column(Modifier.weight(1f)) {
             Words(says, if (item.h > 1) Type.name else Type.section, lines = 2)
-            if (store.now.isNotEmpty() && item.h > 1) Words(store.now, Type.body, Modifier.padding(top = 6.dp), Ink.soft, lines = 2)
+            if (store.now.isNotEmpty() && item.h > 1 && item.has(Option.Task)) Words(store.now, Type.body, Modifier.padding(top = 6.dp), Ink.soft, lines = 2)
         }
     } else Column(tap.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
         disc(Modifier.weight(1f).fillMaxWidth())
-        Words(if (item.w > 1) says else if (left > 0) "${(left + 59_999) / 60_000} m" else "Timer", Type.body, lines = 1)
+        Words(if (item.w > 1) (if (left == 0L && start > 0) "Start $start min" else says) else if (left > 0) "${(left + 59_999) / 60_000} m" else "Timer", Type.body, lines = 1)
     }
 }
 
@@ -231,13 +236,13 @@ fun Routine(ui: Ui, item: Item) {
     LaunchedEffect(done) { delay(700); settled = done }
     Column(Modifier.fillMaxSize().padding(16.dp, 12.dp)) {
         Head(Sign.Routine, lines[0].ifBlank { "Routine" }, Modifier.tap(label = "Change this routine") { ui.sheet = Sheet.Widget(item.id) }) {
-            if (all.isNotEmpty() && item.w > 2) Words("${all.count { it in done }}/${all.size}", Type.body, color = Ink.soft)
+            if (all.isNotEmpty() && item.w > 2 && item.has(Option.Count)) Words("${all.count { it in done }}/${all.size}", Type.body, color = Ink.soft)
         }
         if (all.isEmpty()) Words(
             "Tap to add what you do every day", Type.body, Modifier.padding(top = 8.dp).tap { ui.sheet = Sheet.Widget(item.id) }, Ink.soft,
         ) else if (all.all { it in settled }) Box(Modifier.fillMaxSize(), Alignment.Center) { Words("All done today", Type.section) }
         else Fit {
-            for (line in all.distinct().sortedBy { it in settled }) key(line) {
+            for (line in all.distinct().filter { it !in settled || item.has(Option.Ticked) }.sortedBy { it in settled }) key(line) {
                 Line(line, line in done, onText = { ui.buzz(); store.tick(item.id, line) }) { ui.buzz(); store.tick(item.id, line) }
             }
         }
@@ -250,21 +255,23 @@ fun Todo(ui: Ui, item: Item) {
     val store = calm.store
     val tasks = store.tasks
     Column(Modifier.fillMaxSize().padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)) {
-        Head(Sign.List, "To do", Modifier.tap(label = "Open the to-do list") { ui.sheet = Sheet.Tasks }) {
-            if (tasks.size > 1 && item.w > 2) Words("${tasks.size}", Type.body, color = Ink.soft)
-            SmallButton(Sign.Plus, "Add a task") { ui.task = "" }
+        if (item.has(Option.Title)) Head(Sign.List, "To do", Modifier.tap(label = "Open the to-do list") { ui.sheet = Sheet.Tasks }) {
+            if (tasks.size > 1 && item.w > 2 && item.has(Option.Count)) Words("${tasks.size}", Type.body, color = Ink.soft)
+            if (item.has(Option.Add)) SmallButton(Sign.Plus, "Add a task") { ui.task = "" }
         }
-        if (tasks.isEmpty()) Words("Nothing to do", Type.body, Modifier.padding(top = 4.dp), Ink.soft)
-        else Fit {
-            tasks.forEachIndexed { index, task ->
-                key(task, index) {
-                    var done by remember { mutableStateOf(false) }
-                    if (done) LaunchedEffect(Unit) { delay(420); store.finish(task) }
-                    Line(task, done, strong = index == 0 && item.w > 2, onText = { if (index == 0) ui.task = task else { ui.buzz(); ui.promote(index - 1) } }) { done = !done; ui.buzz() }
-                }
-            }
-        }
+        // The one thing is already big in Focus, so it can be left out here.
+        val skip = if (item.has(Option.One)) 0 else 1
+        if (tasks.size <= skip) Words(if (tasks.isEmpty()) "Nothing to do" else "Nothing else to do", Type.body, Modifier.padding(top = 4.dp).tap { ui.task = "" }, Ink.soft)
+        else Fit { tasks.forEachIndexed { index, task -> if (index >= skip) TaskLine(ui, task, index, strong = index == 0 && item.w > 2) } }
     }
+}
+
+/** A task from the list, which is gone a moment after it is ticked. */
+@Composable
+fun TaskLine(ui: Ui, task: String, index: Int, strong: Boolean = false) = key(task, index) {
+    var done by remember { mutableStateOf(false) }
+    if (done) LaunchedEffect(Unit) { delay(420); calm.store.finish(task) }
+    Line(task, done, strong, onText = { if (index == 0) ui.task = task else { ui.buzz(); ui.promote(index - 1) } }) { done = !done; ui.buzz() }
 }
 
 @Composable
@@ -274,8 +281,8 @@ fun DoneToday(ui: Ui, item: Item) {
     Column(Modifier.fillMaxSize().tap(label = "${done.size} done today") { ui.sheet = Sheet.Tasks }.padding(16.dp, 12.dp)) {
         Head(Sign.Check, if (item.w > 1) "Done today" else "Done")
         if (done.isEmpty()) return@Column Words("What you finish shows up here", Type.body, Modifier.padding(top = 8.dp), Ink.soft)
-        Words("${done.size}", Type.clock.copy(fontSize = 64.sp), Modifier.padding(top = 6.dp, bottom = 4.dp), lines = 1)
-        Fit { for (text in done) Words(text, Type.body, Modifier.padding(vertical = 2.dp), Color.White.copy(alpha = 0.9f), lines = 1) }
+        if (item.has(Option.Number)) Words("${done.size}", Type.clock.copy(fontSize = 64.sp), Modifier.padding(top = 6.dp, bottom = 4.dp), lines = 1)
+        if (item.has(Option.Names)) Fit { for (text in done) Words(text, Type.body, Modifier.padding(vertical = 2.dp), Color.White.copy(alpha = 0.9f), lines = 1) }
     }
 }
 
@@ -298,8 +305,13 @@ fun Countdown(ui: Ui, item: Item) {
         Words("Tap to pick a date", Type.body, Modifier.padding(top = 10.dp), Ink.soft)
     }
     val days = ChronoUnit.DAYS.between(LocalDate.now(), date).toInt()
-    val number = if (days == 0) "Today" else "${abs(days)}"
-    val unit = (if (abs(days) == 1) "day" else "days") + if (days < 0) " ago" else ""
+    fun some(count: Int, name: String) = if (count == 1) name else "${name}s"
+    // From a week on it can count those instead.
+    val weeks = if (item.has(Option.Weeks)) abs(days) / 7 else 0
+    val rest = abs(days) % 7
+    val number = if (days == 0) "Today" else if (weeks > 0) "$weeks" else "${abs(days)}"
+    val unit = (if (weeks == 0) some(abs(days), "day") else some(weeks, "week") + if (rest > 0) ", $rest ${some(rest, "day")}" else "") + if (days < 0) " ago" else ""
+    val dated = item[Option.Date].let { if (it < 0) item.h > 2 else it == 1 }
     if (item.h == 1) Row(tap.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         SignIcon(Sign.Flag, 26.dp, color = calm.wallpaper.accent)
         if (item.w > 2) Words(name, Type.body, Modifier.weight(1f), lines = 1)
@@ -307,9 +319,9 @@ fun Countdown(ui: Ui, item: Item) {
     } else Column(tap.padding(18.dp, 14.dp)) {
         Head(Sign.Flag, name)
         Spacer(Modifier.weight(1f))
-        Words(number, Type.clock.copy(fontSize = if (days == 0) 42.sp else if (number.length > 3) 54.sp else 72.sp), lines = 1)
+        Words(number, Type.clock.copy(fontSize = if (days == 0) 42.sp else if (number.length > 3 || dated && item.h == 2) 54.sp else 72.sp), lines = 1)
         Words(if (days == 0) "It's here" else unit, Type.body, lines = 1)
-        if (item.h > 2) Words(date.format(DateTimeFormatter.ofPattern("EEE, MMM d")), Type.small, Modifier.padding(top = 4.dp), Ink.soft, lines = 1)
+        if (dated) Words(date.format(DateTimeFormatter.ofPattern("EEE, MMM d")), Type.small, Modifier.padding(top = 4.dp), Ink.soft, lines = 1)
     }
 }
 
@@ -318,12 +330,13 @@ fun Countdown(ui: Ui, item: Item) {
 @Composable
 fun ThoughtWidget(ui: Ui, item: Item) {
     val count = calm.store.thoughts.size
+    val newest = calm.store.thoughts.firstOrNull()?.takeIf { item.has(Option.Newest) }
     Row(
         Modifier.fillMaxSize().tap(label = "Write down a thought") { ui.thought = true }.padding(horizontal = if (item.w > 1) 20.dp else 0.dp),
         Arrangement.spacedBy(12.dp, if (item.w > 1) Alignment.Start else Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
         SignIcon(Sign.Thought, 28.dp, color = calm.wallpaper.accent)
-        if (item.w > 1) Words(if (item.w > 2) "What's on your mind?" else "Thought", Type.large, Modifier.weight(1f), lines = 1)
-        if (item.w > 2 && count > 0) Words("$count", Type.body, color = Ink.soft)
+        if (item.w > 1) Words(newest ?: if (item.w > 2) "What's on your mind?" else "Thought", Type.large, Modifier.weight(1f), lines = 1)
+        if (item.w > 2 && count > 0 && item.has(Option.Count)) Words("$count", Type.body, color = Ink.soft)
     }
 }
