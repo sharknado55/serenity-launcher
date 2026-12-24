@@ -1,0 +1,33 @@
+Serenity is a home screen for busy heads. It was made with ADHD in mind: the one thing you are doing now is the biggest thing on the screen, and everything else stays quiet.
+
+<b>Remember</b>
+* One task in big letters, with small steps if it is too much at once
+* To-do list, daily routine, brain dump and a list of what you finished today
+* Gentle reminders for tasks, water and the time, only in the hours you choose
+
+<b>Focus</b>
+* A timer you can see running out
+* A short pause before apps that eat your time, which asks why you are opening them
+* Shows how long such an app kept you
+
+<b>Yours</b>
+* Glass that shows your wallpaper: frosted, or liquid with bent, clear edges (Android 13 or later)
+* Fourteen wallpapers of its own, or a photo of yours
+* Bright wallpapers are darkened a little by themselves, so white words stay readable
+* Pages, folders, resizable widgets, and widgets from your other apps
+* Weather for any city, or for where you are
+* Eight clock styles with their own place, size and colour, nine fonts or your own font file, icon packs
+* Turn off the grid to put things anywhere, in layers
+* Icon size, spacing, roundness and names as you like them
+* Swipe or double tap an icon to open something else
+* Save whole setups and share them as a file
+* An app drawer in categories, within reach of your thumb
+* Swipe down to search your apps, Google, YouTube, the Play Store, Maps and more
+
+<b>Private</b>
+No account, no ads, no tracking. What you type in search goes only to the app or site you tap. Serenity goes online by itself only for the weather widget: Open-Meteo gets the city you type and the place, rounded to about a kilometre.
+
+"Report a problem" opens GitHub in your browser with the app version, Android version and phone model filled in. You can change them before you post.
+
+<b>Good to know</b>
+Android 13 and later hide the wallpaper from apps. Set yours inside Serenity and the glass shows it. Otherwise the glass only has its colours.

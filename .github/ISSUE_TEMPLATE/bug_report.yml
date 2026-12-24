@@ -1,0 +1,42 @@
+name: Something doesn't work
+description: Tell what went wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this. Leave out anything private, also in screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+      placeholder: |
+        1. Hold a widget
+        2. Drag it to the next page
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Serenity version
+      description: At the bottom of Serenity's settings.
+      placeholder: "1.0"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 6, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots
+      description: Optional. Drag them in here.
