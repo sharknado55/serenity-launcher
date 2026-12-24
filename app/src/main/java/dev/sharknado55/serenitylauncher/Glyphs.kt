@@ -340,7 +340,7 @@ class Glyphs(private val context: Context) {
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = N * 0.9f
-            typeface = Typeface.create(context.resources.getFont(R.font.google_sans_flex), Typeface.NORMAL)
+            typeface = Typeface.create(context.resources.getFont(dev.sharknado55.serenitykit.R.font.google_sans_flex), Typeface.NORMAL)
             fontVariationSettings = "'wght' 700, 'ROND' 100"
         }
         val box = Rect()

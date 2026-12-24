@@ -51,6 +51,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":kit"))
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.10.1")

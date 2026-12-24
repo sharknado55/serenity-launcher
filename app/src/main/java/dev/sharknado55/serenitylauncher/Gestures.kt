@@ -37,16 +37,13 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import dev.sharknado55.serenitykit.*
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** How much of the screen's height the finger covers to open the drawer. */
 const val DRAWER_TRAVEL = 0.32f
-/** Slower than this, in dp per second, is a drag and not a flick. */
-const val FLICK = 160f
-/** How long a swipe coasts on after the finger lets go, in seconds. */
-const val COAST = 0.3f
 private const val HOLD_MS = 380L
 /** Editing is a bigger step than a menu, so a widget is held for longer. */
 private const val WIDGET_HOLD_MS = 440L

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.sharknado55.serenitykit.*
 
 /** What gets the most room on the first page. */
 enum class Lead(val title: String, val about: String) {

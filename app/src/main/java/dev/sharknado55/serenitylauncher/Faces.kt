@@ -3,7 +3,6 @@ package dev.sharknado55.serenitylauncher
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,20 +28,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.sharknado55.serenitykit.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.PI
@@ -188,26 +185,6 @@ private fun Modifier.outlined(start: String, style: TextStyle, placed: () -> Tex
         }
         val path = shape.asComposePath()
         onDrawBehind { drawPath(path, style.color, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round)) }
-    }
-}
-
-/** A page's name on one line, as large as its length and font allow. */
-@Composable
-fun Title(text: String, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    val most = Type.title.fontSize.value
-    val size = fit(AnnotatedString(text), Type.title, maxWidth.value, 400f).coerceAtMost(most)
-    // Too long even for a small heading, so it may take two lines.
-    if (size < 34) Words(text, Type.head, lines = 2) else Words(text, Type.title.copy(fontSize = size.sp), lines = 1)
-}
-
-/** The size in sp at which a text fills the space. */
-@Composable
-private fun fit(text: AnnotatedString, style: TextStyle, wide: Float, tall: Float): Float {
-    val measurer = rememberTextMeasurer(1)
-    val density = LocalDensity.current
-    return remember(text, style, wide, tall, density) {
-        val size = measurer.measure(text, style.copy(fontSize = 100.sp), softWrap = false, density = density).size
-        with(density) { 100f * minOf(wide.dp.toPx() / size.width, tall.dp.toPx() / size.height) }.coerceAtLeast(1f)
     }
 }
 

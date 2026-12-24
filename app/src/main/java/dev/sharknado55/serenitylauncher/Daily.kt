@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.sharknado55.serenitykit.*
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -62,11 +63,6 @@ private fun Head(sign: Sign, title: String, modifier: Modifier = Modifier, end: 
     Words(title, Type.body.copy(fontWeight = FontWeight(700)), Modifier.weight(1f), lines = 1)
     end()
 }
-
-/** A plain icon that can be tapped, without a tile of its own. */
-@Composable
-fun SmallButton(sign: Sign, label: String, onTap: () -> Unit) =
-    Box(Modifier.tap(label = label, onTap = onTap).size(44.dp), Alignment.Center) { SignIcon(sign, 20.dp, color = Ink.soft) }
 
 /** A line with a tick in front, struck through once it is done. */
 @Composable

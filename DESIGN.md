@@ -1,7 +1,7 @@
 # Serenity design
 
 A launcher for someone with ADHD and a bad memory. The loudest thing on screen is the one thing to do now.
-Code uses only the tokens below; they live in `Theme.kt`.
+Code uses only the tokens below. Glass, colours, type, motion and controls come from serenity-kit, which all the apps share, and its own `DESIGN.md` has the rules for every app. `Theme.kt` adds what only Serenity has: the clock and task sizes, the other fonts and the colours of icons.
 
 ## Principles
 
@@ -30,7 +30,7 @@ Google Sans Flex by default, roundness axis at 100. Sizes in sp, tracking in em.
 
 Sentence case everywhere. Buttons say what they do. Page titles shrink to fit instead of breaking inside a word.
 
-Other fonts: Google Sans, Inter, Manrope, Outfit, DM Sans, Nunito and Quicksand (cozy), Lexend (easier reading), or a file of the user's own. Their licences are in `app/src/main/assets/licences`.
+Other fonts: Google Sans, Inter, Manrope, Outfit, DM Sans, Nunito and Quicksand (cozy), Lexend (easier reading), or a file of the user's own. Their licences are in `app/src/main/assets/licences`, and that of Google Sans Flex is in the kit.
 
 ## Space and shape
 

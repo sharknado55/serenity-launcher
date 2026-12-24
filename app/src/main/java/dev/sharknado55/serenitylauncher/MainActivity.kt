@@ -36,10 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -47,6 +44,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import dev.sharknado55.serenitykit.*
 
 private const val CONFIGURE = 7
 private const val CHANGE = 8
@@ -492,21 +490,6 @@ private fun Launcher(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
             })
         }
     }
-}
-
-/** Holds what lies under a folder or a menu, so that it can blur while that is open. */
-@Composable
-private fun OutOfFocus(under: Under, content: @Composable () -> Unit) {
-    val layer = rememberGraphicsLayer()
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - under.faded() }.drawWithContent {
-        if (under.looking) {
-            layer.record(size = IntSize(size.width.toInt() / BEHIND, size.height.toInt() / BEHIND)) {
-                scale(1f / BEHIND, Offset.Zero) { this@drawWithContent.drawContent() }
-            }
-            under.layer = layer
-        }
-        drawContent()
-    }) { content() }
 }
 
 /** Home, the drawer and everything that opens over them, up to an open folder. */

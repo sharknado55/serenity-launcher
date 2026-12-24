@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.sharknado55.serenitykit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -47,6 +48,7 @@ class Model(private val context: Application) {
     val widgets: AppWidgetManager = AppWidgetManager.getInstance(context)
 
     init {
+        Kit.look = Chosen(store, wallpaper)
         wallpaper.refresh()
         reload()
         Reminders.prepare(context, store)

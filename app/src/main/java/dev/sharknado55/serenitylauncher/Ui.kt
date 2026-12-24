@@ -1,6 +1,5 @@
 package dev.sharknado55.serenitylauncher
 
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Activity
@@ -27,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import dev.sharknado55.serenitykit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -41,37 +41,8 @@ class MenuFor(val app: App, val bounds: Rect, val item: Item?, val shortcuts: Li
 }
 /** [id] is the folder on home, or 0 for one that an icon's gesture opened. */
 class FolderFor(val apps: List<App>, val bounds: Rect, val id: Int = 0)
-class Toast(val text: String, val undo: (() -> Unit)?)
 class PauseFor(val app: App, val bounds: Rect, val open: (Rect) -> Unit)
 class AwayFrom(val label: String, val minutes: Int, val reason: String)
-class Ask(val title: String, val text: String, val yes: String, val onNo: () -> Unit = {}, val more: (@Composable () -> Unit)? = null, val onYes: () -> Unit)
-
-/** Everything under something that opened. It stays in place, but out of focus. */
-class Under {
-    /** A small blurred picture of it. Null until it is ready. */
-    var picture by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
-    /** While true, it is also drawn into [layer], at a [BEHIND]th of its size. */
-    var looking by mutableStateOf(false)
-    var layer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
-    /** How far the sharp page has given way to [picture], where nothing covers it. */
-    var faded by mutableStateOf<() -> Float>({ 0f })
-    /** Android blurs the wallpaper for this one. */
-    var wallpaper = false
-
-    /** Takes a new [picture]. */
-    suspend fun look() {
-        layer = null
-        looking = true
-        val seen = try {
-            // One frame takes the held icon out of the picture and one draws it.
-            repeat(2) { androidx.compose.runtime.withFrameNanos {} }
-            runCatching { layer?.toImageBitmap()?.asAndroidBitmap()?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) }.getOrNull()
-        } finally {
-            looking = false
-        }
-        if (seen != null) picture = blurred(seen, 2).asImageBitmap()
-    }
-}
 
 /** Something being moved. [at] is its middle on screen; [grab] is how far that is from the finger; [from] is the folder it leaves. */
 class Drag(val item: Item, val app: App?, at: Offset, val grab: Offset, val from: Item? = null) {
@@ -113,9 +84,6 @@ sealed interface Sheet {
     /** What is in a folder and its name. 0 is a new one, which gets its number with its first app. */
     class Folder(id: Int, var name: String = "Folder") : Sheet { var id by mutableIntStateOf(id) }
 }
-
-/** How much smaller the picture of an [Under] is than the screen. */
-const val BEHIND = 6
 
 /** What is open and where everything is. One per activity. */
 class Ui(val activity: Activity, private val scope: CoroutineScope) {
@@ -323,11 +291,14 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
     val underFolder = Under()
     val underMenu = Under()
 
+    /** What Android blurs the wallpaper for. */
+    private val blurring = HashSet<Under>()
+
     /** Android 12 and later can blur the wallpaper, also where apps can't read it. */
     fun blurWallpaper(under: Under, on: Boolean) {
-        under.wallpaper = on
+        if (on) blurring += under else blurring -= under
         if (android.os.Build.VERSION.SDK_INT < 31) return
-        blurWallpaper(underFolder.wallpaper || underMenu.wallpaper)
+        blurWallpaper(blurring.isNotEmpty())
     }
 
     @androidx.annotation.RequiresApi(31)
@@ -938,26 +909,4 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
             store.now = text
         } else store.also = store.also + text
     }
-}
-
-/**
- * Where a swipe ends up, from its momentum. [goal] is where things were or were already going, [speed] is in dp per
- * second and [span] is how many dp one step is long. A flick goes one step on from the goal, or back to it when it
- * undoes the drag. Slower swipes go where they would coast to.
- */
-fun settle(value: Float, start: Float, goal: Float, speed: Float, span: Float, last: Float, first: Float = 0f): Float {
-    val moved = value - start
-    return when {
-        abs(speed) < FLICK -> (value + speed / span * COAST).roundToInt().toFloat()
-        speed * moved < 0f -> goal
-        speed > 0 -> goal + 1
-        else -> goal - 1
-    }.coerceIn(first, last)
-}
-
-/** Lets a drag go past the ends, but only with resistance. */
-fun resist(value: Float, last: Float) = when {
-    value < 0f -> value * 0.3f
-    value > last -> last + (value - last) * 0.3f
-    else -> value
 }

@@ -137,7 +137,11 @@ In Serenity, open Settings and tap Report a problem. Or write it on the [issues 
 
 ## Build
 
-You need JDK 17 and the Android SDK, platform 35.
+You need JDK 17 and the Android SDK, platform 35. The look comes from [serenity-kit](https://github.com/sharknado55/serenity-kit), which is a submodule, so clone with it:
+
+    git clone --recurse-submodules https://github.com/sharknado55/serenity-launcher
+
+In a clone without it, run `git submodule update --init`. Then build:
 
     ./gradlew :app:assembleRelease
 
@@ -153,11 +157,11 @@ Compose is slow in debug builds.
 
 ## Fonts
 
-Google Sans Flex, Google Sans, Inter, Manrope, Outfit, DM Sans, Nunito, Quicksand and Lexend, all under the SIL Open Font License. Their licences are in `app/src/main/assets/licences`.
+Google Sans Flex, Google Sans, Inter, Manrope, Outfit, DM Sans, Nunito, Quicksand and Lexend, all under the SIL Open Font License. Their licences are in `app/src/main/assets/licences`, and that of Google Sans Flex is in serenity-kit.
 
 ## Liquid glass
 
-The way the glass bends light is adapted from [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) by Kyant, under the Apache License 2.0. The licence is in `app/src/main/assets/licences`.
+The way the glass bends light is adapted from [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) by Kyant, under the Apache License 2.0. The code and the licence are in [serenity-kit](https://github.com/sharknado55/serenity-kit), the look that all my apps share.
 
 ## Licence
 

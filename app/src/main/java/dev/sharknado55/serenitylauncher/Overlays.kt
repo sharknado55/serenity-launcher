@@ -1,15 +1,8 @@
 package dev.sharknado55.serenitylauncher
 
-import android.graphics.Paint
-import androidx.compose.animation.animateContentSize
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.key
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,35 +27,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.sharknado55.serenitykit.*
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -71,105 +55,16 @@ private val REASONS = listOf("Reply to someone", "Post something", BORED)
 
 // Hold an icon
 
-private enum class Side { Above, Below, Beside }
-
-/**
- * A glass card that is pulled out of whatever is at [bounds] like a drop, and hangs on to it until it is too far away.
- * With [aside] it never lies over what it came from: a card too tall for the room above and below goes to the side,
- * and what is there moves over by [aside] when the card needs its place.
- */
-@Composable
-private fun Popup(bounds: Rect, width: Dp, amount: () -> Float, aside: MutableFloatState? = null, content: @Composable ColumnScope.() -> Unit) {
-    var card by remember { mutableStateOf(Rect.Zero) }
-    var side by remember { mutableStateOf<Side?>(null) }
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
-    /** The glass on its way from the icon to the card. */
-    fun body(v: Float): Rect {
-        val grown = v.coerceAtLeast(0f)
-        val wide = bounds.width * 0.7f + (card.width - bounds.width * 0.7f) * grown
-        val tall = bounds.height * 0.7f + (card.height - bounds.height * 0.7f) * grown
-        val middle = bounds.center + (card.center - bounds.center) * grown
-        return Rect(middle.x - wide / 2, middle.y - tall / 2, middle.x + wide / 2, middle.y + tall / 2)
-    }
-    Box(Modifier.fillMaxSize().graphicsLayer {
-        alpha = (amount() * 5f).coerceIn(0f, 1f)
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-    }.drawBehind {
-        if (card.isEmpty || bounds.isEmpty) return@drawBehind
-        val body = body(amount())
-        val held = bounds.center + Offset((aside?.floatValue ?: 0f) * amount(), 0f)
-        val corner = minOf(32.dp.toPx(), body.minDimension / 2)
-        // The neck sits on the part of the card that is closest to the icon.
-        val r = minOf(bounds.width / 2, body.minDimension / 2)
-        val near = Offset(
-            maxOf(minOf(held.x, body.right - r), body.left + r),
-            maxOf(minOf(held.y, body.bottom - r), body.top + r),
-        )
-        pour(round(body, corner).with(neck(held, bounds.width * 0.48f, near, r, 13.dp.toPx())), paint, listOf(Blob(body, corner), Blob(Rect(held, bounds.width * 0.48f), bounds.width)))
-    })
-    Column(
-        Modifier
-            .layout { measurable, limits ->
-                val gap = 18.dp.roundToPx()
-                val edge = 14.dp.roundToPx()
-                // The held icon is a tenth bigger than its place.
-                val grown = (bounds.width * 0.05f).roundToInt()
-                val most = if (aside == null) limits.maxWidth else limits.maxWidth - 3 * edge - bounds.width.roundToInt() - 2 * grown
-                val it = measurable.measure(limits.copy(minWidth = 0, minHeight = 0, maxWidth = most))
-                val right = bounds.center.x > limits.maxWidth / 2f
-                // Once it is open it stays on its side, even when what is in it changes.
-                val on = side ?: when {
-                    bounds.top - it.height - gap > 40.dp.toPx() -> Side.Above
-                    aside == null || bounds.bottom + gap + it.height <= limits.maxHeight - 2 * edge -> Side.Below
-                    else -> Side.Beside
-                }.also { side = it }
-                val x = if (on != Side.Beside) (if (right) bounds.right - it.width else bounds.left).roundToInt().coerceIn(edge, limits.maxWidth - it.width - edge) else {
-                    val at = if (right) bounds.left.roundToInt() - grown - edge - it.width else bounds.right.roundToInt() + grown + edge
-                    at.coerceIn(edge, limits.maxWidth - it.width - edge).also { x -> aside?.floatValue = (x - at).toFloat() }
-                }
-                val y = when (on) {
-                    Side.Above -> (bounds.top.roundToInt() - it.height - gap).coerceAtLeast(3 * edge)
-                    Side.Below -> (bounds.bottom.roundToInt() + gap).coerceAtMost(limits.maxHeight - it.height - 2 * edge)
-                    Side.Beside -> (bounds.center.y - it.height / 2f).roundToInt().coerceAtMost(limits.maxHeight - it.height - 2 * edge).coerceAtLeast(3 * edge)
-                }
-                card = Rect(Offset(x.toFloat(), y.toFloat()), Size(it.width.toFloat(), it.height.toFloat()))
-                layout(limits.maxWidth, limits.maxHeight) {
-                    it.placeWithLayer(x, y) {
-                        // What is written on it moves with the glass and shows once there is room.
-                        val v = amount()
-                        val body = body(v)
-                        translationX = body.center.x - card.center.x
-                        translationY = body.center.y - card.center.y
-                        scaleX = minOf(body.width / card.width, body.height / card.height)
-                        scaleY = scaleX
-                        alpha = ((v - 0.3f) * 1.8f).coerceIn(0f, 1f)
-                    }
-                }
-            }
-            .width(width).blocks().animateContentSize(Motion.follow()).padding(8.dp),
-        content = content,
-    )
-}
-
 /** Everything under a folder or a menu stays where it is, only out of focus. [opened] is what is open now, and [live] is false once it closes. */
 @Composable
 private fun Unfocus(ui: Ui, under: Under, opened: Any, live: Boolean, amount: () -> Float, close: () -> Unit) {
-    // Nothing fades until its picture is there, so nothing flickers.
-    LaunchedEffect(opened) { under.look() }
     // Straight on the wallpaper, and apps can't read that one: then the page fades and Android blurs what is left.
     val bare = remember { !(calm.wallpaper.real && calm.store.glass) && ui.drawer.value == 0f && ui.pull.value == 0f }
-    val ready = animateFloatAsState(if (under.picture != null) 1f else 0f, Motion.calm(), label = "behind")
-    val now by rememberUpdatedState(amount)
-    val shade = { minOf(now(), ready.value).coerceIn(0f, 1f) }
-    DisposableEffect(Unit) {
-        if (bare) under.faded = shade
-        onDispose { under.picture = null; under.faded = { 0f } }
-    }
+    Unfocus(under, opened, live, amount, bare, close)
     if (bare) DisposableEffect(live) {
         ui.blurWallpaper(under, live)
         onDispose { ui.blurWallpaper(under, false) }
     }
-    Backdrop(0.3f, if (live) Modifier.blocks(close) else Modifier, shade, !bare) { under.picture }
 }
 
 @Composable
@@ -218,42 +113,6 @@ fun AppMenu(ui: Ui) = Presence(ui.menu, Motion.drip(), { ui.underMenu.picture !=
             .offset { IntOffset((bounds.left + aside.floatValue * amount()).roundToInt(), bounds.top.roundToInt()) }
             .graphicsLayer { val v = amount(); scaleX = 1f + 0.1f * v; scaleY = scaleX; alpha = if (ui.menu == null && v < 0.05f) 0f else 1f })
     }
-}
-
-@Composable
-private fun MenuRow(sign: Sign, text: String, switch: Boolean? = null, chosen: Boolean = false, onTap: () -> Unit) = Row(
-    Modifier.fillMaxWidth()
-        .tap(role = if (switch != null) Role.Switch else Role.Button, onTap = onTap)
-        .then(if (switch != null) Modifier.semantics { toggleableState = ToggleableState(switch) } else Modifier)
-        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-) {
-    SignIcon(sign, 22.dp)
-    Words(text, Type.body, Modifier.weight(1f), lines = 1)
-    if (switch != null) Switch(switch)
-    if (chosen) SignIcon(Sign.Check, 20.dp)
-}
-
-@Composable
-fun Switch(on: Boolean) {
-    val accent = calm.wallpaper.accent
-    val flow = rememberFlow(if (on) 1f else 0f)
-    val place = remember { Anchor() }
-    val moves = LocalMoves.current
-    Box(Modifier.size(54.dp, 32.dp).onPlaced { place.at = it }.drawBehind {
-        moves()
-        val round = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-        if (!lens(place, Rect(Offset.Zero, size), Color.White.copy(alpha = 0.18f))) drawRoundRect(Color.White.copy(alpha = 0.22f), cornerRadius = round)
-        val r = size.height / 2
-        val way = size.width - 2 * r
-        // The colour runs in behind the knob.
-        val filled = 2 * r + way * flow.at.coerceIn(0f, 1f)
-        val colour = accent.copy(alpha = (flow.to * 2.5f).coerceIn(0f, 1f))
-        if (flow.to <= 0.01f || !lens(place, Rect(0f, 0f, filled, size.height), colour.copy(alpha = colour.alpha * 0.86f)))
-            drawRoundRect(colour, size = Size(filled, size.height), cornerRadius = round)
-        val knob = r - 4.dp.toPx()
-        drop(Color.White, r + way * flow.from.coerceAtLeast(-0.05f) - knob, r + way * flow.to.coerceAtMost(1.05f) + knob, r, 2 * knob, 2 * knob)
-    })
 }
 
 /** The apps of a folder on home, or of the small folder an icon's gesture opens. */
@@ -386,30 +245,6 @@ fun PauseScreen(ui: Ui) = Presence(ui.pause, Motion.calm()) { request, amount ->
 
 // Small sheets
 
-/** A card that wells up from the bottom edge: narrow at first, then as wide as the screen. */
-fun androidx.compose.ui.graphics.GraphicsLayerScope.wells(v: Float) {
-    transformOrigin = TransformOrigin(0.5f, 1f)
-    translationY = (1f - v) * (size.height * 0.6f + 60.dp.toPx())
-    scaleX = 0.62f + 0.38f * v
-    scaleY = 0.8f + 0.2f * v
-    alpha = (v * 2.5f).coerceIn(0f, 1f)
-}
-
-@Composable
-fun Card(open: Boolean, amount: () -> Float, onClose: () -> Unit, content: @Composable () -> Unit) {
-    Backdrop(0.45f, if (open) Modifier.blocks(onClose) else Modifier, amount)
-    CompositionLocalProvider(LocalMoves provides { amount() }) {
-        Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(16.dp), Alignment.BottomCenter) {
-            Column(
-                Modifier.graphicsLayer {
-                    val v = amount()
-                    wells(v)
-                }.fillMaxWidth().blocks().glass(36.dp).padding(24.dp),
-            ) { content() }
-        }
-    }
-}
-
 @Composable
 fun TaskSheet(ui: Ui) = Presence(ui.task, Motion.rise()) { task, amount ->
     val store = calm.store
@@ -516,15 +351,4 @@ fun TimerSheet(ui: Ui) = Presence(if (ui.timer) Unit else null, Motion.rise()) {
 }
 
 @Composable
-fun AskCard(ui: Ui) = Presence(ui.ask, Motion.rise()) { ask, amount ->
-    val no = { ui.ask = null; ask.onNo() }
-    Card(ui.ask != null, amount, no) {
-        Words(ask.title, Type.head)
-        Words(ask.text, Type.body, Modifier.padding(top = 16.dp, bottom = 24.dp), Ink.soft)
-        ask.more?.let { more -> more(); Spacer(Modifier.height(16.dp)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Pill(ask.yes, Modifier.weight(1f), strong = true) { ui.ask = null; ask.onYes() }
-            Pill("Not now", Modifier.weight(1f)) { no() }
-        }
-    }
-}
+fun AskCard(ui: Ui) = AskCard(ui.ask) { ui.ask = null }

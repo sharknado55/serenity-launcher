@@ -2,8 +2,6 @@ package dev.sharknado55.serenitylauncher
 
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,17 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,38 +34,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
+import dev.sharknado55.serenitykit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 @Composable
 fun SettingsScreen(ui: Ui) = Presence(if (ui.settings != null) Unit else null, Motion.rise()) { _, amount ->
@@ -103,21 +82,6 @@ fun SettingsScreen(ui: Ui) = Presence(if (ui.settings != null) Unit else null, M
             Fade(0.45f, Modifier.fillMaxWidth().height(with(LocalDensity.current) { ui.grid.top.toDp() } + 84.dp), top = true)
         }
         RoundButton(Sign.Back, "Back", 48.dp, Modifier.statusBarsPadding().padding(16.dp, 4.dp)) { ui.back() }
-    }
-}
-
-@Composable
-fun Page(title: String, moves: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    // Another page in the same place starts at its top.
-    val scroll = key(title) { rememberScrollState() }
-    CompositionLocalProvider(LocalMoves provides { moves(); scroll.value }, LocalOverscrollFactory provides null) {
-        Column(
-            modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(top = 60.dp)
-                .navigationBarsPadding().padding(16.dp, 0.dp, 16.dp, 28.dp),
-        ) {
-            Title(title, Modifier.padding(12.dp, 8.dp, 12.dp, 20.dp))
-            content()
-        }
     }
 }
 
@@ -431,93 +395,4 @@ private fun ColumnScope.MotionSettings() {
                 Words(does, Type.body, color = Ink.soft)
             }
     }
-}
-
-// Controls
-
-@Composable
-fun Section(title: String) = Words(title, Type.section, Modifier.padding(12.dp, 28.dp, 12.dp, 12.dp))
-
-@Composable
-fun Group(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().glass(32.dp).padding(8.dp), content = content)
-
-@Composable
-fun Link(sign: Sign, title: String, detail: String, onTap: () -> Unit) = Row(
-    Modifier.fillMaxWidth().tap(onTap = onTap).heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-) {
-    SignIcon(sign, 26.dp)
-    Column(Modifier.weight(1f)) {
-        Words(title, Type.body)
-        Words(detail, Type.small, color = Ink.soft)
-    }
-    SignIcon(Sign.Next, 18.dp, color = Ink.soft)
-}
-
-@Composable
-fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().tap(role = Role.Switch) { onChange(!on) }.semantics { toggleableState = ToggleableState(on) }
-        .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-) {
-    Column(Modifier.weight(1f)) {
-        Words(title, Type.body, lines = 1)
-        if (detail.isNotEmpty()) Words(detail, Type.small, color = Ink.soft)
-    }
-    Switch(on)
-}
-
-@Composable
-fun Choice(names: List<String>, chosen: Int, onChoose: (Int) -> Unit) {
-    val flow = rememberFlow(chosen.toFloat())
-    val place = remember { Anchor() }
-    val moves = LocalMoves.current
-    val liquid = calm.wallpaper.liquid
-    Row(Modifier.padding(8.dp).fillMaxWidth().background(Ink.well, RoundedCornerShape(26.dp)).padding(4.dp).onPlaced { place.at = it }.drawBehind {
-        moves()
-        val slot = size.width / names.size
-        val area = drop(flow.from * slot, (flow.to + 1) * slot, size.height / 2, size.height, slot)
-        if (!lens(place, area, Color.White.copy(alpha = 0.26f))) drawRoundRect(Color.White, area.topLeft, area.size, androidx.compose.ui.geometry.CornerRadius(area.height / 2))
-    }) {
-        names.forEachIndexed { index, name ->
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).tap(role = Role.RadioButton) { onChoose(index) }, Alignment.Center) {
-                Words(name, Type.body, color = if (index == chosen && !liquid) Ink.night else Color.White, lines = 1)
-            }
-        }
-    }
-}
-
-/** Hue around the circle, strength from the middle out. */
-@Composable
-private fun ColumnScope.Wheel(value: Color, onPick: (Color) -> Unit) {
-    val hsl = FloatArray(3).also { ColorUtils.colorToHSL(value.toArgb(), it) }
-    val rim = remember { List(13) { Color(ColorUtils.HSLToColor(floatArrayOf((it * 30f) % 360f, 1f, 0.5f))) } }
-    Box(
-        Modifier.padding(16.dp).size(216.dp).align(Alignment.CenterHorizontally)
-            .semantics { contentDescription = "Accent colour" }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    var touch = down
-                    while (true) {
-                        touch.consume()
-                        val x = touch.position.x - size.width / 2f
-                        val y = touch.position.y - size.height / 2f
-                        val far = (kotlin.math.hypot(x, y) / (size.width * 0.41f)).coerceIn(0f, 1f)
-                        val hue = ((atan2(y, x) * 180 / PI).toFloat() + 360f) % 360f
-                        onPick(Color(ColorUtils.HSLToColor(floatArrayOf(hue, far, 0.72f - 0.17f * far))))
-                        touch = awaitPointerEvent().changes.firstOrNull { it.id == down.id && it.pressed } ?: break
-                    }
-                }
-            }
-            .drawBehind {
-                drawCircle(Brush.sweepGradient(rim))
-                drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), radius = size.width * 0.38f))
-                val angle = hsl[0] * PI.toFloat() / 180f
-                val far = hsl[1] * size.width * 0.41f
-                val at = center + Offset(cos(angle) * far, sin(angle) * far)
-                drawCircle(value, 20.dp.toPx(), at)
-                drawCircle(Color.White, 20.dp.toPx(), at, style = Stroke(4.dp.toPx()))
-            },
-    )
 }

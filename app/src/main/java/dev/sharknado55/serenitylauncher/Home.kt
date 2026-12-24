@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -73,7 +72,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
@@ -82,13 +80,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+import dev.sharknado55.serenitykit.*
 
 @Composable
 fun HomeScreen(ui: Ui) {
@@ -423,23 +421,8 @@ private fun BarButton(sign: Sign?, text: String, modifier: Modifier, onTap: () -
     }
 }
 
-/** A short message with a way back, gone after a few seconds. */
 @Composable
-fun ToastPill(ui: Ui) = Presence(ui.toast, Motion.pop()) { toast, amount ->
-    LaunchedEffect(toast) { delay(if (toast.undo != null) 5_000 else 2_500); if (ui.toast === toast) ui.toast = null }
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp, 8.dp), Alignment.TopCenter) {
-        Row(
-            Modifier.graphicsLayer { val v = amount(); translationY = (v - 1f) * 120.dp.toPx(); alpha = v.coerceIn(0f, 1f) }
-                .glass(28.dp, tint = Ink.solid).heightIn(min = 52.dp).padding(horizontal = 22.dp),
-            Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
-        ) {
-            Words(toast.text, Type.body, Modifier.weight(1f, fill = false), lines = 2)
-            if (toast.undo != null) Box(Modifier.heightIn(min = 48.dp).tap { toast.undo.invoke(); ui.toast = null }, Alignment.Center) {
-                Words("Undo", Type.body.copy(fontWeight = FontWeight(700)), color = calm.wallpaper.accent)
-            }
-        }
-    }
-}
+fun ToastPill(ui: Ui) = ToastPill(ui.toast) { if (ui.toast === it) ui.toast = null }
 
 @Composable
 fun AwayCard(ui: Ui) = Presence(ui.away, Motion.calm()) { away, amount ->
