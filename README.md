@@ -13,7 +13,7 @@
 <p align="center"><img src="docs/images/trailer.webp" width="300" alt="A few seconds of the trailer: a drop of water becomes the Serenity wave, then the home screen, the glass and the wallpapers fly past"></p>
 
 <details>
-<summary><b>Watch the full trailer</b> (1 minute, no sound)</summary>
+<summary><b>Watch the full trailer</b></summary>
 
 https://github.com/user-attachments/assets/a265b3d3-1923-43c8-920a-bc38683a6fc9
 
