@@ -326,7 +326,8 @@ fun FocusFace(ui: Ui, whole: Item) {
     val item = whole.copy(ref = whole.fitting.joinToString(",") { it.name })
     val parts = item.parts
     val center = calm.store.clockFirst
-    val dial = if (Part.Clock in parts) Dial.of(item.id) else Dial()
+    // Without room for what's next, the date moves to the clock instead of going with it.
+    val dial = if (Part.Clock in parts) Dial.of(item.id).let { if (it.date == null && Part.Next in whole.parts && Part.Next !in parts) it.copy(date = Dial.BELOW) else it } else Dial()
     val side = dial.side ?: if (center) 1 else 0
     val quiet = animateFloatAsState(if (ui.away != null) 0f else 1f, Motion.calm(), label = "quiet")
     val inset = if (item.glass) 18.dp else 3.dp
@@ -338,13 +339,13 @@ fun FocusFace(ui: Ui, whole: Item) {
         aligned(side),
     ) {
         parts.forEachIndexed { index, part ->
-            if (index > 0) Spacer(Modifier.height(if (parts[index - 1] == Part.Clock) (if (dial.face in listOf(Face.Day, Face.Hands)) 10.dp else 0.dp) else if (part == Part.Also) (if (center) 4.dp else 12.dp) else if (center) 14.dp else if (part == Part.Now) 24.dp else 14.dp))
+            if (index > 0) Spacer(Modifier.height(if (parts[index - 1] == Part.Clock) (if (dial.face in listOf(Face.Day, Face.Hands)) 10.dp else if (dial.date == Dial.BELOW) 8.dp else 0.dp) else if (part == Part.Also) (if (center) 4.dp else 12.dp) else if (center) 14.dp else if (part == Part.Now) 24.dp else 14.dp))
             when (part) {
                 Part.Clock -> BigClock(ui, item, dial, side)
                 // A date with a place of its own belongs to the clock.
                 Part.Next -> Next(ui, side, date = dial.date == null)
                 Part.Now -> Now(ui, small = center || item.w < 3, narrow = item.w < 3, side = side)
-                Part.Also -> Also(ui, item[Option.Most].takeIf { it > 0 } ?: if (center && parts.size > 1) 2 else 3, alone = parts.size == 1, right = side == 2)
+                Part.Also -> Also(ui, item[Option.Most].takeIf { it > 0 } ?: if (center && parts.size > 1) 2 else 3, alone = parts.size == 1, side = side)
             }
         }
     }
@@ -437,30 +438,31 @@ private fun Now(ui: Ui, small: Boolean, narrow: Boolean, side: Int) {
 }
 
 @Composable
-private fun Also(ui: Ui, most: Int, alone: Boolean, right: Boolean) {
+private fun Also(ui: Ui, most: Int, alone: Boolean, side: Int) {
     val store = calm.store
-    Fit {
+    Fit(middle = side == 1) {
         val shown = store.also.take(most)
         shown.forEachIndexed { index, text ->
             key(text, index) {
                 var done by remember { mutableStateOf(false) }
                 if (done) LaunchedEffect(Unit) { delay(380); store.finish(text) }
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(12.dp, if (right) Alignment.End else Alignment.Start), Alignment.CenterVertically) {
+                // The circle is as far from its words as the big one, see [Now].
+                Row((if (side == 1) Modifier else Modifier.fillMaxWidth()).heightIn(min = 44.dp), Arrangement.spacedBy(if (side == 1) 0.dp else 8.dp, aligned(side)), Alignment.CenterVertically) {
                     Tick(done, 24, "Mark $text done") { done = !done; ui.buzz() }
-                    Words(text, Type.large.lit(), Modifier.weight(1f, fill = !right).tap(label = "Do $text now") { ui.promote(index) }, lines = 1)
+                    Words(text, Type.large.lit(), Modifier.weight(1f, fill = side == 0).tap(label = "Do $text now") { ui.promote(index) }, lines = 1)
                 }
             }
         }
         // Inside Focus an empty list takes no room. On its own it says why it is empty.
-        if (shown.isEmpty() && alone) Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).tap { ui.task = "" }, Alignment.CenterStart) {
+        if (shown.isEmpty() && alone) Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).tap { ui.task = "" }, when (side) { 0 -> Alignment.CenterStart; 1 -> Alignment.Center; else -> Alignment.CenterEnd }) {
             Words("Nothing else to do", Type.large.lit(), color = Ink.soft)
         }
     }
 }
 
-/** A column that leaves out what does not fit, instead of squashing it. */
+/** A column that leaves out what does not fit, instead of squashing it. In the [middle], rows stay in line with each other. */
 @Composable
-fun Fit(content: @Composable () -> Unit) = Layout(content) { rows, limits ->
+fun Fit(middle: Boolean = false, content: @Composable () -> Unit) = Layout(content) { rows, limits ->
     var used = 0
     val placed = ArrayList<Placeable>()
     for (row in rows) {
@@ -470,8 +472,9 @@ fun Fit(content: @Composable () -> Unit) = Layout(content) { rows, limits ->
         used += next.height
     }
     layout(limits.maxWidth, used) {
+        val x = if (middle) (limits.maxWidth - (placed.maxOfOrNull { it.width } ?: 0)) / 2 else 0
         var y = 0
-        for (row in placed) { row.place(0, y); y += row.height }
+        for (row in placed) { row.place(x, y); y += row.height }
     }
 }
 

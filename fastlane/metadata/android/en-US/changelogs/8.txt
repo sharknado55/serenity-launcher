@@ -1,0 +1,3 @@
+* Focus: the date stays when you add other tasks
+* Focus: other tasks are centred with the clock
+* Focus: their circles sit closer to the words
