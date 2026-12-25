@@ -106,7 +106,7 @@ object Setups {
             val fresh = File(root(context), "$id.new").apply { deleteRecursively(); mkdirs() }
             val wall = wallpaper(context)
             // Without loss, so the colours taken from it stay the same however often setups are switched.
-            wall?.let { picture -> File(fresh, WALL).outputStream().use { picture.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 60, it) } }
+            wall?.let { picture -> File(fresh, WALL).outputStream().use { picture.lossless(it) } }
             write(paint(page, wall), File(fresh, PICTURE), 88)
             File(fresh, DATA).writeText(text)
             val folder = File(root(context), id)

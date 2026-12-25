@@ -97,7 +97,7 @@ class Glyphs(private val context: Context) {
         pm.getResourcesForApplication(info.applicationInfo).getDrawableForDensity(info.iconResource, 640, null)
     }.getOrNull()
 
-    /** The themed-icon layer. Android 11 ignores it but it is there in the icon's XML. */
+    /** The themed-icon layer. Android 12 and older ignore it but it is there in the icon's XML. */
     private fun monochrome(app: App, icon: Drawable): Drawable? {
         if (Build.VERSION.SDK_INT >= 33) return (icon as? AdaptiveIconDrawable)?.monochrome
         return runCatching {

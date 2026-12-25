@@ -152,7 +152,20 @@ enum class Wall(val title: String, private val top: Long = 0, private val bottom
 /** A wallpaper being tried before it is set. [name] is empty for a photo. */
 class Trial(val name: String, val load: suspend () -> Bitmap?)
 
-fun screen(context: Context): android.graphics.Rect = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+/** Saves the picture without losing anything. More [effort] makes a smaller file. On Android 10, 100 stands for lossless. */
+fun Bitmap.lossless(to: java.io.OutputStream, effort: Int = 60) =
+    if (android.os.Build.VERSION.SDK_INT >= 30) compress(Bitmap.CompressFormat.WEBP_LOSSLESS, effort, to)
+    else @Suppress("DEPRECATION") compress(Bitmap.CompressFormat.WEBP, 100, to)
+
+/** The whole screen, with the parts under the bars. */
+fun screen(context: Context): android.graphics.Rect {
+    val windows = context.getSystemService(WindowManager::class.java)
+    if (android.os.Build.VERSION.SDK_INT >= 30) return windows.maximumWindowMetrics.bounds
+    val size = android.graphics.Point()
+    @Suppress("DEPRECATION")
+    windows.defaultDisplay.getRealSize(size)
+    return android.graphics.Rect(0, 0, size.x, size.y)
+}
 
 /** A photo with some detail to spare, so it can be zoomed into. */
 fun photo(context: Context, uri: Uri) = Trial("") {

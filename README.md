@@ -8,7 +8,7 @@
 <a href="https://github.com/sharknado55/serenity-launcher/releases/latest"><img src="docs/images/button-download.png" width="280" alt="Download the APK"></a>
 </p>
 
-<p align="center">Free, for Android 11 and later. No ads, no account, no tracking.</p>
+<p align="center">Free, for Android 10 and later. No ads, no account, no tracking.</p>
 
 <p align="center"><img src="docs/images/trailer.webp" width="300" alt="A few seconds of the trailer: a drop of water becomes the Serenity wave, then the home screen, the glass and the wallpapers fly past"></p>
 
@@ -79,7 +79,7 @@ Fourteen come with Serenity, or use a photo of yours. Bright ones are darkened a
 
 ## Install
 
-You need a phone with Android 11 or later. Serenity isn't on Google Play, so you install it from a file, called an APK. It is free.
+You need a phone with Android 10 or later. Serenity isn't on Google Play, so you install it from a file, called an APK. It is free.
 
 1. On your phone, open the [latest release](https://github.com/sharknado55/serenity-launcher/releases/latest) and tap the file that ends in `.apk`.
 2. Open the file when it has downloaded.
@@ -108,7 +108,7 @@ If your phone's own backup is on, Android may put your Serenity lists, settings 
 
 | Permission | What it is for |
 |---|---|
-| Storage (Android 11 and 12) | Reads your wallpaper, for the glass and to keep it in a setup. Optional, and not needed for a wallpaper you set in Serenity. |
+| Storage (Android 10 to 12) | Reads your wallpaper, for the glass and to keep it in a setup. Optional, and not needed for a wallpaper you set in Serenity. |
 | Set wallpaper | Sets the wallpaper you pick in Serenity, or the one of a setup you use. |
 | Calendar | Shows your next event. Optional. |
 | Internet | The forecast for the weather widget. |

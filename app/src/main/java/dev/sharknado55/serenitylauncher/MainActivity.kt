@@ -433,14 +433,19 @@ class MainActivity : ComponentActivity() {
     fun chooseDefault() = ui.start(Intent(Settings.ACTION_HOME_SETTINGS))
 }
 
+/** The room the status and navigation bars take, also while they are hidden. */
+private fun bars(activity: android.app.Activity): android.graphics.Insets {
+    if (android.os.Build.VERSION.SDK_INT >= 30) return activity.windowManager.currentWindowMetrics.windowInsets
+        .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
+    @Suppress("DEPRECATION")
+    return activity.window.decorView.rootWindowInsets?.stableInsets ?: android.graphics.Insets.NONE
+}
+
 @Composable
 private fun Launcher(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val density = LocalDensity.current
     // At a start behind another window the insets can stay 0, so the window itself is asked as well.
-    val bars = remember(constraints, ui.arrive.targetValue) {
-        ui.activity.windowManager.currentWindowMetrics.windowInsets
-            .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
-    }
+    val bars = remember(constraints, ui.arrive.targetValue) { bars(ui.activity) }
     val top = maxOf(WindowInsets.statusBars.getTop(density), bars.top)
     val bottom = maxOf(WindowInsets.navigationBars.getBottom(density), bars.bottom)
     val store = calm.store

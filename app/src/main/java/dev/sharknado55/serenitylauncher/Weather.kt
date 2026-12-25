@@ -6,9 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Looper
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
@@ -269,7 +273,7 @@ class Weather(private val context: Context, private val store: Store, private va
         val fresh = if (last != null && System.currentTimeMillis() - last.time < 60 * 60_000) last else {
             val way = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { it in ways }
             if (way == null) null else withTimeoutOrNull(20_000) {
-                suspendCancellableCoroutine<Location?> { wait ->
+                if (Build.VERSION.SDK_INT < 30) once(manager, way) else suspendCancellableCoroutine<Location?> { wait ->
                     val stop = CancellationSignal()
                     wait.invokeOnCancellation { stop.cancel() }
                     runCatching { manager.getCurrentLocation(way, stop, context.mainExecutor) { if (wait.isActive) wait.resume(it) } }
@@ -278,6 +282,21 @@ class Weather(private val context: Context, private val store: Store, private va
             }
         }
         return (fresh ?: last)?.let { Spot("Here", "", it.latitude, it.longitude) }
+    }
+
+    /** One fix on Android 10. The empty functions have to be there: it calls them, and has no defaults for them. */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    private suspend fun once(manager: LocationManager, way: String) = suspendCancellableCoroutine<Location?> { wait ->
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) { if (wait.isActive) wait.resume(location) }
+            override fun onProviderDisabled(provider: String) { if (wait.isActive) wait.resume(null) }
+            override fun onProviderEnabled(provider: String) {}
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        }
+        wait.invokeOnCancellation { manager.removeUpdates(listener) }
+        runCatching { manager.requestSingleUpdate(way, listener, Looper.getMainLooper()) }
+            .onFailure { if (wait.isActive) wait.resume(null) }
     }
 }
 

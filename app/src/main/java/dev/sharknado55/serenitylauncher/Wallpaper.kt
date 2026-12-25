@@ -10,7 +10,6 @@ import android.graphics.Shader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.WindowManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -57,7 +56,7 @@ class Wallpaper(private val context: Context, private val store: Store, private 
         private set
 
     /** Sets a wallpaper and keeps a copy. */
-    fun put(picture: Bitmap, name: String, lock: Boolean) = put(name, { out -> picture.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 40, out) }) {
+    fun put(picture: Bitmap, name: String, lock: Boolean) = put(name, { out -> picture.lossless(out, 40) }) {
         manager.setBitmap(picture, null, true, WallpaperManager.FLAG_SYSTEM or if (lock) WallpaperManager.FLAG_LOCK else 0)
     }
 
@@ -128,7 +127,7 @@ class Wallpaper(private val context: Context, private val store: Store, private 
         private set
 
     private fun make(colours: List<Int>): Scene {
-        val screen = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        val screen = screen(context)
         return Frost.make(screen.width(), screen.height(), colours, liquid, zoom, store.blur, store.mist, ::readWallpaper)
     }
 

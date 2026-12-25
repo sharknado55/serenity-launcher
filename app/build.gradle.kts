@@ -9,10 +9,10 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "dev.sharknado55.serenitylauncher"
-        minSdk = 30
+        minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.1.1"
+        versionCode = 9
+        versionName = "1.1.2"
         manifestPlaceholders["home"] = "android.intent.category.HOME"
     }
     buildFeatures { compose = true }
