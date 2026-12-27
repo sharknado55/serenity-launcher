@@ -1,6 +1,5 @@
 package dev.sharknado55.serenitylauncher
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,14 +11,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -32,27 +27,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.sharknado55.serenitykit.*
@@ -86,42 +72,30 @@ fun DrawerScreen(ui: Ui) {
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             },
         ) {
-            val seek = animateFloatAsState(if (ui.search) 1f else 0f, Motion.fine(Motion.rise()), label = "search")
-            val browse by remember { derivedStateOf { !ui.search && seek.value < 0.6f } }
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                val v = seek.value.coerceIn(0f, 1f)
-                alpha = (1f - v * 2f).coerceAtLeast(0f)
-                scaleX = 1f - 0.05f * v
-                scaleY = scaleX
-                // Out of reach too, or taps would land on icons hidden behind the search.
-                translationY = if (browse || v < 0.5f) 0f else size.height * 2
-            }) {
-                groups.forEachIndexed { index, (name, list) ->
-                    key(name) {
-                        val near by remember { derivedStateOf { abs(ui.tab.value - index) < 1f } }
-                        val state = rememberLazyGridState()
-                        DisposableEffect(index) { ui.lists[index] = state; onDispose { ui.lists.remove(index) } }
-                        LaunchedEffect(near, ui.drawer.targetValue == 0f) { if (ui.drawer.targetValue == 0f || !near) state.scrollToItem(0) }
-                        Box(Modifier.fillMaxSize().graphicsLayer {
-                            translationX = (index - ui.tab.value) * size.width
-                            alpha = if (near) 1f else 0f
-                        }) {
-                            // Tabs out of view must not redraw their glass on every frame.
-                            val old = LocalMoves.current
-                            CompositionLocalProvider(LocalMoves provides { if (near) old() }) {
-                                Category(ui, name, list, state, bottom.getBottom(density)) { (index - ui.tab.value) * 110f }
-                            }
+            groups.forEachIndexed { index, (name, list) ->
+                key(name) {
+                    val near by remember { derivedStateOf { abs(ui.tab.value - index) < 1f } }
+                    val state = rememberLazyGridState()
+                    DisposableEffect(index) { ui.lists[index] = state; onDispose { ui.lists.remove(index) } }
+                    LaunchedEffect(near, ui.drawer.targetValue == 0f) { if (ui.drawer.targetValue == 0f || !near) state.scrollToItem(0) }
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        translationX = (index - ui.tab.value) * size.width
+                        alpha = if (near) 1f else 0f
+                    }) {
+                        // Tabs out of view must not redraw their glass on every frame.
+                        val old = LocalMoves.current
+                        CompositionLocalProvider(LocalMoves provides { if (near) old() }) {
+                            Category(ui, name, list, state, bottom.getBottom(density)) { (index - ui.tab.value) * 110f }
                         }
                     }
                 }
-                // They only match the background once that is fully there. Before, they would show as grey bands.
-                val late = Modifier.graphicsLayer { alpha = frosted(ui.drawer.value) }
-                Fade(0.34f, late.fillMaxWidth().height(with(density) { ui.grid.top.toDp() } + 28.dp), top = true)
-                // Apps melt into the background before they reach the bar.
-                Fade(0.34f, late.align(Alignment.BottomCenter).fillMaxWidth().height(with(density) { bottom.getBottom(density).toDp() } + BAR + 44.dp))
-                Bar(ui, groups.map { it.first }, Modifier.align(Alignment.BottomCenter))
             }
-            Presence(if (ui.search) Unit else null, Motion.rise()) { _, amount -> Search(ui, amount) }
+            // They only match the background once that is fully there. Before, they would show as grey bands.
+            val late = Modifier.graphicsLayer { alpha = frosted(ui.drawer.value) }
+            Fade(0.34f, late.fillMaxWidth().height(with(density) { ui.grid.top.toDp() } + 28.dp), top = true)
+            // Apps melt into the background before they reach the bar.
+            Fade(0.34f, late.align(Alignment.BottomCenter).fillMaxWidth().height(with(density) { bottom.getBottom(density).toDp() } + BAR + 44.dp))
+            Bar(ui, groups.map { it.first }, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -175,15 +149,14 @@ private fun Bar(ui: Ui, names: List<String>, modifier: Modifier) {
     val now by remember { derivedStateOf { ui.tab.value.roundToInt() } }
     val place = remember { Anchor() }
     val moves = LocalMoves.current
-    // Once the drawer is up, the search button drips off the end of the bar.
-    val open by remember { derivedStateOf { ui.drawer.targetValue >= 1f && !ui.search } }
-    val split = rememberSplit(open)
     val whole = remember { Anchor() }
-    Row(modifier.navigationBarsPadding().padding(16.dp).height(BAR).onPlaced { whole.at = it }.drawBehind {
+    // Narrow at the sides, so seven tabs are still wide enough for a finger.
+    Row(modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 16.dp).height(BAR).onPlaced { whole.at = it }.drawBehind {
         moves()
         val at = whole.at?.takeIf { it.isAttached }?.positionInRoot() ?: return@drawBehind
-        translate(-at.x, -at.y) { dripping(Rect(at, size), split.value, whole.paint) }
-    }, Arrangement.spacedBy(12.dp)) {
+        val area = Rect(at, size)
+        translate(-at.x, -at.y) { pour(round(area, size.height / 2), whole.paint, listOf(Blob(area, size.height / 2))) }
+    }) {
         Row(
             Modifier.weight(1f).onPlaced { place.at = it }.drawBehind {
                 if (names.isEmpty()) return@drawBehind
@@ -206,72 +179,6 @@ private fun Bar(ui: Ui, names: List<String>, modifier: Modifier) {
                         .graphicsLayer { alpha = if (index == now) 1f else 0.7f },
                     Alignment.Center,
                 ) { SignIcon(Sign.category(name), 28.dp) }
-            }
-        }
-        Box(Modifier.dripped(split).tap(label = "Search") { ui.search = true }.size(BAR), Alignment.Center) { SignIcon(Sign.Search, BAR * 0.42f) }
-    }
-}
-
-@Composable
-private fun Search(ui: Ui, amount: () -> Float) {
-    var typed by remember { mutableStateOf("") }
-    val hits = remember(typed, calm.apps) { search(calm.apps, typed, calm.store::launches) }
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val bounds = remember { HashMap<String, Rect>() }
-    val ime = WindowInsets.ime
-    val density = LocalDensity.current
-    val old = LocalMoves.current
-    fun open(app: App) {
-        keyboard?.hide()
-        ui.open(app, bounds[app.key] ?: Rect.Zero)
-    }
-    LaunchedEffect(ui.search) { if (ui.search) { focus.requestFocus(); keyboard?.show() } else keyboard?.hide() }
-
-    CompositionLocalProvider(LocalMoves provides { old(); ime.getBottom(density); amount() }) {
-        Column(
-            Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(16.dp),
-            Arrangement.Bottom,
-        ) {
-            if (hits.isEmpty()) Words(
-                "No app by that name. Check the spelling, or look in Tools.", Type.large,
-                Modifier.padding(12.dp, 0.dp, 12.dp, 20.dp), Ink.soft,
-            )
-            // The best match is the biggest and closest to the thumb.
-            for ((index, app) in hits.withIndex().reversed()) key(app.key) {
-                val best = index == 0
-                Row(
-                    Modifier.fillMaxWidth().graphicsLayer {
-                        // The best one comes first, the others follow it up.
-                        val v = ((amount() * (1f + index * 0.12f)) - index * 0.12f).coerceAtLeast(0f)
-                        translationY = (1f - v) * (30 + index * 14).dp.toPx()
-                        alpha = v.coerceIn(0f, 1f)
-                    }.tap { open(app) }.heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = if (best) 14.dp else 4.dp),
-                    Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
-                ) {
-                    val size = if (best) calm.store.iconSize.dp else 48.dp
-                    Tile(
-                        app, size, Modifier.onGloballyPositioned { bounds[app.key] = it.boundsInRoot() },
-                        calm.store.radius.dp * (size / calm.store.iconSize.dp),
-                    )
-                    if (best) SignIcon(Sign.Enter, 24.dp, color = Ink.bright(calm.wallpaper.accent))
-                    Words(app.label, if (best) Type.head else Type.large, lines = 1)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                // The bar flows out of the button that opened it.
-                Box(Modifier.weight(1f), Alignment.CenterEnd) {
-                    Field(
-                        typed, "Search apps",
-                        Modifier.layout { measurable, limits ->
-                            val wide = (limits.maxWidth * (0.2f + 0.8f * amount())).roundToInt().coerceIn(0, limits.maxWidth)
-                            val bar = measurable.measure(limits.copy(minWidth = wide, maxWidth = wide))
-                            layout(bar.width, bar.height) { bar.placeWithLayer(0, 0) { alpha = (amount() * 3f).coerceIn(0f, 1f) } }
-                        }.focusRequester(focus),
-                        ImeAction.Go, onDone = { hits.firstOrNull()?.let(::open) },
-                    ) { typed = it }
-                }
-                RoundButton(Sign.Close, "Close search", BAR) { ui.search = false }
             }
         }
     }

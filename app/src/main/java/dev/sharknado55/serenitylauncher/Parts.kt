@@ -68,5 +68,7 @@ fun Sign.Companion.category(name: String) = when (name) {
     "Social" -> Social
     "Games" -> Games
     "Media" -> Media
+    "Daily" -> Sign("M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1")
+    "Work" -> Sign("M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM9 8V6.500A1.500 1.500 0 0 1 10.500 5h3A1.500 1.500 0 0 1 15 6.500V8M3 13h18")
     else -> Tools
 }

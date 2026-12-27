@@ -142,7 +142,6 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
     var fontForClock by mutableStateOf(false)
     /** Null when closed, "" for the first settings page. */
     var settings by mutableStateOf<String?>(null)
-    var search by mutableStateOf(false)
     private var editing by mutableStateOf(false)
     /** Moving things around. The pages shrink so their neighbours show. */
     var edit: Boolean
@@ -221,7 +220,7 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
 
     private fun closeOverlays() {
         menu = null; pause = null; ask = null; task = null; settings = null; folder = null; sheet = null; sub = null; trial = null
-        customise = false; search = false; edit = false; thought = false; timer = false
+        customise = false; edit = false; thought = false; timer = false
         // The first time, the questions wait until they are answered or skipped.
         if (store.welcomed) { setup?.cancel(); setup = null }
     }
@@ -242,7 +241,6 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
             sheet != null -> sheet = null
             customise -> customise = false
             settings != null -> settings = if (settings == "" || pull.targetValue > 0f) null else ""
-            search -> search = false
             selected != 0 -> selected = 0
             edit -> edit = false
             pull.targetValue > 0f -> go(pull, 0f)
@@ -550,7 +548,6 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
     fun lift(app: App, item: Item?, at: Offset) {
         val moving = item ?: Item(store.newId(), Kind.APP, app.key)
         menu = null
-        search = false
         edit = true
         selected = 0
         drag = Drag(moving, app, at, Offset.Zero, if (item == null) openFolder else null)
@@ -819,7 +816,7 @@ class Ui(val activity: Activity, private val scope: CoroutineScope) {
         val item = Item(store.newId(), kind, ref, on, at.first, at.second, w, h, glass)
         store.items = items + item
         if (on >= store.pages) store.pages = on + 1
-        menu = null; sheet = null; sub = null; search = false
+        menu = null; sheet = null; sub = null
         go(drawer, 0f)
         go(pull, 0f)
         turn(on)

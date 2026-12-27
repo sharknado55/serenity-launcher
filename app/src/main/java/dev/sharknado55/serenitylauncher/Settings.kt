@@ -325,15 +325,19 @@ private fun ColumnScope.DrawerSettings() {
                 if (now != app.category) Words(now, Type.small)
                 SignIcon(Sign.category(now), 22.dp, color = Ink.soft)
             }
-            if (open == app.pkg) Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
-                for (name in CATEGORIES) Column(
-                    Modifier.weight(1f).tap(role = Role.RadioButton, label = "Move ${app.label} to $name") { calm.move(app, name) }
-                        .background(if (name == now) calm.wallpaper.accent else Ink.well, RoundedCornerShape(20.dp)).padding(vertical = 10.dp),
-                    Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
-                ) {
-                    val ink = if (name == now) Ink.on(calm.wallpaper.accent) else Color.White
-                    SignIcon(Sign.category(name), 24.dp, color = ink)
-                    Words(name, Type.small, color = ink, lines = 1)
+            // Seven don't fit side by side, so they come in two rows.
+            if (open == app.pkg) Column(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
+                for (line in CATEGORIES.chunked(4)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    for (name in line) Column(
+                        Modifier.weight(1f).tap(role = Role.RadioButton, label = "Move ${app.label} to $name") { calm.move(app, name) }
+                            .background(if (name == now) calm.wallpaper.accent else Ink.well, RoundedCornerShape(20.dp)).padding(vertical = 10.dp),
+                        Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
+                    ) {
+                        val ink = if (name == now) Ink.on(calm.wallpaper.accent) else Color.White
+                        SignIcon(Sign.category(name), 24.dp, color = ink)
+                        Words(name, Type.small, color = ink, lines = 1)
+                    }
+                    repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -361,7 +365,7 @@ private fun ColumnScope.SearchSettings() {
     Group {
         Choice(listOf("Search", "Notifications"), if (store.pullSearch) 0 else 1) { store.pullSearch = it == 0 }
         Words(
-            if (store.pullSearch) "Notifications still open with a swipe from the top edge." else "Search is still in the app drawer.",
+            if (store.pullSearch) "Notifications still open with a swipe from the top edge." else "Search is off while a swipe down opens notifications.",
             Type.small, Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp), Ink.soft,
         )
     }

@@ -3,55 +3,33 @@ package dev.sharknado55.serenitylauncher
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.graphics.drawable.Drawable
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
-val CATEGORIES = listOf("Chat", "Social", "Games", "Media", "Tools")
+val CATEGORIES = listOf("Chat", "Social", "Games", "Media", "Daily", "Work", "Tools")
 
 data class App(val label: String, val component: ComponentName, val category: String) {
     val key: String get() = component.flattenToString()
     val pkg: String get() = component.packageName
 }
 
-private val CHAT = listOf("whatsapp", "telegram", "discord", "messaging", "messenger", "dialer",
-    "contacts", "android.gm", "mms", "com.iMe.", "signal")
-private val SOCIAL = listOf("instagram", "facebook.katana", "reddit", "twitter", "snapchat",
-    "musically", "tiktok", "pinterest", "barcelona")
-private val MEDIA = listOf("youtube", "spotify", "photos", "gallery", "camera", "netflix", "music",
-    "video", "vlc")
-
 fun loadApps(context: Context, store: Store): List<App> {
     val pm = context.packageManager
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val sorter = Sorter(pm)
     return pm.queryIntentActivities(main, 0)
         .filter { it.activityInfo.packageName != context.packageName }
         .map {
             val info = it.activityInfo
+            val label = it.loadLabel(pm).toString()
             App(
-                it.loadLabel(pm).toString(),
+                label,
                 ComponentName(info.packageName, info.name),
-                store.category(info.packageName) ?: guessCategory(info.applicationInfo),
+                store.category(info.packageName) ?: sorter.category(info.applicationInfo, label),
             )
         }
         .sortedBy { it.label.lowercase() }
-}
-
-private fun guessCategory(info: ApplicationInfo): String {
-    val pkg = info.packageName
-    fun matches(list: List<String>) = list.any { pkg.contains(it, ignoreCase = true) }
-    return when {
-        matches(CHAT) -> "Chat"
-        matches(SOCIAL) -> "Social"
-        matches(MEDIA) -> "Media"
-        info.category == ApplicationInfo.CATEGORY_GAME -> "Games"
-        info.category == ApplicationInfo.CATEGORY_SOCIAL -> "Social"
-        info.category == ApplicationInfo.CATEGORY_AUDIO ||
-            info.category == ApplicationInfo.CATEGORY_VIDEO ||
-            info.category == ApplicationInfo.CATEGORY_IMAGE -> "Media"
-        else -> "Tools"
-    }
 }
 
 /** Icons from the chosen pack, or null where the pack has none. */

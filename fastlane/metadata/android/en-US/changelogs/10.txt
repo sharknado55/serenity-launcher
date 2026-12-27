@@ -1,0 +1,2 @@
+* A better app drawer
+Seven categories now: Daily and Work are new, and apps are sorted much better. Apps you moved stay where you put them. The drawer has no search button any more: swipe down on home to search.

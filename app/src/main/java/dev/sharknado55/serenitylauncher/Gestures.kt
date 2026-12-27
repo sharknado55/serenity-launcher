@@ -118,7 +118,6 @@ fun Modifier.swipes(ui: Ui): Modifier = pointerInput(ui) {
                 if (moved.getDistance() < viewConfiguration.touchSlop) { if (change.pressed) continue else break }
                 val sideways = abs(moved.x) > abs(moved.y)
                 way = when {
-                    ui.search -> null
                     // Results that go on below keep a swipe up until they end.
                     startPull > 0f -> Way.Search.takeIf { !sideways && (startPull < 1f || moved.y < 0 && !ui.found.canScrollForward) }
                     // A swipe that starts on an icon can be that icon's own.

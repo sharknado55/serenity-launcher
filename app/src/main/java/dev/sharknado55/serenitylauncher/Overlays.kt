@@ -79,7 +79,8 @@ fun AppMenu(ui: Ui) = Presence(ui.menu, Motion.drip(), { ui.underMenu.picture !=
     CompositionLocalProvider(LocalMoves provides { amount() }) {
         val bounds = menu.bounds
         val aside = remember(menu) { mutableFloatStateOf(0f) }
-        Popup(bounds, 276.dp, amount, aside) {
+        // Seven categories are taller than the menu was, so the card finds its place anew and never covers the icon.
+        key(choosing) { Popup(bounds, 276.dp, amount, aside) {
             Words(app.label, Type.name, Modifier.padding(16.dp, 12.dp, 16.dp, 8.dp), lines = 2)
             if (choosing) {
                 for (name in CATEGORIES) MenuRow(Sign.category(name), name, chosen = name == app.category) {
@@ -107,7 +108,7 @@ fun AppMenu(ui: Ui) = Presence(ui.menu, Motion.drip(), { ui.underMenu.picture !=
             MenuRow(Sign.category(app.category), "Move to category") { choosing = true }
             MenuRow(Sign.Info, "App info") { close(); ui.info(app) }
             MenuRow(Sign.Remove, "Uninstall") { close(); ui.uninstall(app) }
-        }
+        } }
         // Over the neck, so the card hangs on the icon itself.
         Tile(app, with(density) { bounds.width.toDp() }, Modifier
             .offset { IntOffset((bounds.left + aside.floatValue * amount()).roundToInt(), bounds.top.roundToInt()) }
